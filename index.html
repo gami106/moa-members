@@ -51,7 +51,15 @@ footer{text-align:center;color:#8b93a3;font-size:12px;padding:24px 0}
 
   <button id="adminLoginBtn">관리자 로그인</button>
   <p id="adminLoginStatus"></p>
-</section></main></div>
+<div id="adminSupportPanel" class="hide">
+  <h3>회원 문의 관리</h3>
+
+  <button id="loadInquiriesBtn">문의 목록 새로고침</button>
+
+  <div id="adminConversationList">
+    회원 문의 목록이 여기에 표시됩니다.
+  </div>
+</div></section></main></div>
 <footer>MOA MEMBERS · 연습용 데모 · 실제 금융·결제 서비스가 아닙니다.</footer>
 </div>
 <script>
@@ -208,6 +216,7 @@ $("adminLoginBtn").onclick = async () => {
     }
 
     status.textContent = "관리자 로그인 성공!";
+    $("adminSupportPanel").classList.remove("hide");
     refresh();
 
   } catch (error) {
