@@ -225,6 +225,113 @@ $("adminLoginBtn").onclick = async () => {
     btn.disabled = false;
   }
 };
+  
+async function loadAdminInquiries() {
+  const list = $("adminConversationList");
+  list.textContent = "문의 목록을 불러오는 중입니다...";
+
+  try {
+    const { data: authData, error: authError } =
+      await sb.auth.getUser();
+
+    if (authError || !authData.user) {
+      throw new Error("관리자 로그인이 필요합니다.");
+    }
+
+    if (authData.user.app_metadata?.role !== "support_admin") {
+      throw new Error("관리자 권한이 없습니다.");
+    }
+
+    const { data: conversations, error } = await sb
+      .from("support_conversations")
+      .select("id, member_id, status, created_at, subject")
+      .order("created_at", { ascending: false });
+
+    if (error) throw error;
+
+    list.innerHTML = "";
+
+    if (!conversations || conversations.length === 0) {
+      list.textContent = "접수된 문의가 없습니다.";
+      return;
+    }
+
+    for (const c of conversations) {
+      const card = document.createElement("div");
+      card.className = "item";
+
+      const title = document.createElement("h3");
+      title.textContent = c.subject || "제목 없음";
+
+      const info = document.createElement("p");
+      info.textContent = "상태: " + c.status +
+        " / 접수: " + new Date(c.created_at).toLocaleString();
+
+      card.append(title, info);
+
+      const { data: messages, error: msgError } = await sb
+        .from("support_messages")
+        .select("sender_id, body, created_at")
+        .eq("conversation_id", c.id)
+        .order("created_at", { ascending: true });
+
+      if (msgError) throw msgError;
+
+      for (const m of messages || []) {
+        const message = document.createElement("p");
+        message.textContent =
+          (m.sender_id === c.member_id ? "회원: " : "관리자: ") +
+          m.body;
+        card.appendChild(message);
+      }
+
+      const reply = document.createElement("textarea");
+      reply.placeholder = "답변 내용을 입력하세요.";
+
+      const send = document.createElement("button");
+      send.textContent = "답변 보내기";
+
+      send.onclick = async () => {
+        const body = reply.value.trim();
+        if (!body) {
+          alert("답변 내용을 입력해 주세요.");
+          return;
+        }
+
+        send.disabled = true;
+
+        try {
+          const { error: insertError } = await sb
+            .from("support_messages")
+            .insert({
+              conversation_id: c.id,
+              sender_id: authData.user.id,
+              body: body
+            });
+
+          if (insertError) throw insertError;
+
+          alert("답변이 등록되었습니다.");
+          await loadAdminInquiries();
+
+        } catch (e) {
+          alert("답변 등록 실패: " + e.message);
+        } finally {
+          send.disabled = false;
+        }
+      };
+
+      card.append(reply, send);
+      list.appendChild(card);
+    }
+
+  } catch (e) {
+    list.textContent = "오류: " + e.message;
+  }
+}
+
+$("loadInquiriesBtn").onclick = loadAdminInquiries;
+
 connectSupabase();
 </script>
   
