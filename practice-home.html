@@ -102,6 +102,26 @@ form button:hover{
 background:#f5d98b;
 box-shadow:0 4px 15px rgba(232,196,109,.3);
 }
+form input,
+form textarea{
+width:100%;
+box-sizing:border-box;
+font-size:15px;
+color:#f5e6bd!important;
+transition:all .3s ease;
+}
+
+form input:focus,
+form textarea:focus{
+outline:none;
+border-color:#e8c46d!important;
+box-shadow:0 0 10px rgba(232,196,109,.25);
+}
+
+form input::placeholder,
+form textarea::placeholder{
+color:#888!important;
+}
 </style>
 </head>
 <body>
