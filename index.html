@@ -33,7 +33,33 @@ footer{text-align:center;color:#8b93a3;font-size:12px;padding:24px 0}
 <section id="home"><h2>대시보드</h2><p class="sub">테스트 플랫폼에 오신 것을 환영합니다.</p><div class="cards"><div class="stat"><small>회원 상태</small><b id="memberStat">비회원</b></div><div class="stat"><small>가상 포인트</small><b id="pointStat">0 P</b></div><div class="stat"><small>등록 사진</small><b id="photoStat">0개</b></div></div><div class="note">이 데모는 브라우저 안에서만 동작합니다. 새로고침하면 입력 데이터가 초기화됩니다.</div></section>
 <section id="join" class="hide"><h2>회원가입 / 로그인</h2><p class="sub">메일 인증 없이 동작을 확인하는 가상 가입 화면입니다.</p><div class="field"><label>아이디(별칭)</label><input id="username" placeholder="예: moa_user"></div><div class="row"><button class="btn" id="joinBtn">테스트 회원가입</button><button class="btn secondary" id="logoutBtn">로그아웃</button></div><div class="note">실제 계정이나 비밀번호를 입력하지 마세요. 서버 계정이 생성되지 않습니다.</div><p id="joinMsg"></p></section>
 <section id="photos" class="hide"><h2>사진 게시판</h2><p class="sub">사진을 선택하면 이 브라우저 화면에서 미리보기 됩니다.</p><div class="field"><label>사진 선택</label><input id="photoFile" type="file" accept="image/*"></div><div class="field"><label>사진 설명</label><input id="photoCaption" placeholder="사진에 대한 짧은 설명"></div><button class="btn" id="uploadBtn">테스트 사진 등록</button><div id="photoList"></div></section>
-<section id="support" class="hide"><h2>고객센터 문의</h2><p class="sub">문의 작성 및 데모 접수 상태를 확인합니다.</p><div class="field"><label>문의 제목</label><input id="subject" placeholder="문의 제목"></div><div class="field"><label>문의 내용</label><textarea id="message" placeholder="문의 내용을 입력하세요"></textarea></div><button class="btn" id="sendBtn">테스트 문의 등록</button><div id="tickets"></div></section>
+
+<section id="support" class="hide">
+  <h2>고객센터 문의</h2>
+  <p class="sub">문의 작성 및 답변 확인이 가능합니다.</p>
+
+  <div class="field">
+    <label>문의 제목</label>
+    <input id="subject" placeholder="문의 제목">
+  </div>
+
+  <div class="field">
+    <label>문의 내용</label>
+    <textarea id="message" placeholder="문의 내용을 입력하세요."></textarea>
+  </div>
+
+  <button class="btn" id="sendBtn">테스트 문의 등록</button>
+
+  <hr>
+
+  <h3>내 문의 및 관리자 답변</h3>
+  <button class="btn" id="loadMyInquiriesBtn">
+    내 문의 / 답변 새로고침
+  </button>
+
+  <div id="myInquiries"></div>
+  <div id="tickets"></div>
+</section>
 <section id="wallet" class="hide"><h2>가상 포인트</h2><p class="sub">실제 현금·입금·출금과 무관한 연습용 포인트입니다.</p><div class="stat"><small>현재 데모 잔액</small><div class="balance" id="balance">0 P</div></div><div class="field"><label>가상 포인트 지급량</label><input id="amount" type="number" min="1" max="10000" value="100"></div><button class="btn" id="creditBtn">가상 포인트 추가</button><div id="ledger"></div><div class="note">포인트는 현금 가치가 없으며 결제, 송금, 환전 또는 출금이 불가능합니다.</div></section>
 <section id="admin" class="hide">
   <h2>관리자 로그인</h2>
@@ -331,6 +357,76 @@ async function loadAdminInquiries() {
 }
 
 $("loadInquiriesBtn").onclick = loadAdminInquiries;
+
+async function loadMyInquiries() {
+  const list = document.getElementById("myInquiries");
+  list.textContent = "내 문의를 불러오는 중입니다...";
+
+  try {
+    await connectSupabase();
+
+    const { data: authData, error: authError } =
+      await sb.auth.getUser();
+
+    if (authError || !authData.user) {
+      throw new Error("회원 로그인이 필요합니다.");
+    }
+
+    const userId = authData.user.id;
+
+    const { data: conversations, error } = await sb
+      .from("support_conversations")
+      .select("id, subject, status, created_at")
+      .eq("member_id", userId)
+      .order("created_at", { ascending: false });
+
+    if (error) throw error;
+
+    list.innerHTML = "";
+
+    if (!conversations || conversations.length === 0) {
+      list.textContent = "등록된 문의가 없습니다.";
+      return;
+    }
+
+    for (const c of conversations) {
+      const card = document.createElement("div");
+      card.className = "item";
+
+      const title = document.createElement("h3");
+      title.textContent = c.subject || "문의";
+
+      const info = document.createElement("p");
+      info.textContent = "상태: " + c.status;
+
+      card.append(title, info);
+
+      const { data: messages, error: msgError } = await sb
+        .from("support_messages")
+        .select("sender_id, body, created_at")
+        .eq("conversation_id", c.id)
+        .order("created_at", { ascending: true });
+
+      if (msgError) throw msgError;
+
+      for (const m of messages || []) {
+        const p = document.createElement("p");
+        p.textContent =
+          (m.sender_id === userId ? "나: " : "관리자 답변: ") +
+          m.body;
+        card.appendChild(p);
+      }
+
+      list.appendChild(card);
+    }
+
+  } catch (e) {
+    list.textContent = "조회 실패: " + e.message;
+  }
+}
+
+document.getElementById("loadMyInquiriesBtn")
+  .onclick = loadMyInquiries;
 
 connectSupabase();
 </script>
