@@ -55,9 +55,47 @@ function isAdmin(){return currentUser?.app_metadata?.role==='support_admin';}
 function showLogin(){ $('signupPane').classList.add('hide');$('loginPane').classList.remove('hide');$('loginPassword').value='';showTab('auth');}
 $('showSignup').onclick=()=>{$('loginPane').classList.add('hide');$('signupPane').classList.remove('hide');};$('showLogin').onclick=showLogin;
 async function loadProfile(){if(!currentUser)return;const {data,error}=await sb.from('profiles').select('id,username').eq('id',currentUser.id).single();if(error)throw error;currentProfile=data;}
-async function afterLogin(){const {data,error}=await sb.auth.getUser();if(error)throw error;currentUser=data.user;if(!currentUser)return;await loadProfile();setAuthView();showTab('home');if(isAdmin())await loadAdminConversations();else await openMemberConversation();}
-$('signupBtn').onclick=async()=>{const name=$('signupUsername').value.trim().toLowerCase(),pw=$('signupPassword').value,pw2=$('signupPassword2').value;if(!/^[a-z0-9_]{3,24}$/.test(name)){status('signupStatus','아이디는 영문 소문자, 숫자, 밑줄 3~24자로 입력해 주세요.');return;}if(pw.length<8){status('signupStatus','비밀번호는 8자 이상이어야 합니다.');return;}if(pw!==pw2){status('signupStatus','비밀번호가 일치하지 않습니다.');return;}$('signupBtn').disabled=true;try{const {data,error}=await sb.auth.signUp({email:pseudoEmail(name),password:pw,options:{data:{username:name}}});if(error)throw error;if(data.user){alert('회원가입이 완료되었습니다. 로그인해 주세요.');$('loginUsername').value=name;showLogin();status('loginStatus','가입이 완료되었습니다. 아이디와 비밀번호로 로그인해 주세요.',true);}}catch(e){status('signupStatus',e.message);}finally{$('signupBtn').disabled=false;}};
-$('loginBtn').onclick=async()=>{const name=$('loginUsername').value.trim().toLowerCase(),pw=$('loginPassword').value;if(!name||!pw){status('loginStatus','아이디와 비밀번호를 입력해 주세요.');return;}$('loginBtn').disabled=true;try{const {error}=await sb.auth.signInWithPassword({email:pseudoEmail(name),password:pw});if(error)throw error;await afterLogin();}catch(e){status('loginStatus','로그인에 실패했습니다: '+e.message);}finally{$('loginBtn').disabled=false;}};
+async function afterLogin(){
+  const {data,error}=await sb.auth.getUser();
+  if(error)throw error;
+  currentUser=data.user;
+  if(!currentUser)return;
+
+  if(isAdmin()){
+    currentProfile={username:'관리자'};
+  }else{
+    await loadProfile();
+  }
+
+  setAuthView();
+  showTab('home');
+
+  if(isAdmin()){
+    await loadAdminConversations();
+  }else{
+    await openMemberConversation();
+  }
+}$('signupBtn').onclick=async()=>{const name=$('signupUsername').value.trim().toLowerCase(),pw=$('signupPassword').value,pw2=$('signupPassword2').value;if(!/^[a-z0-9_]{3,24}$/.test(name)){status('signupStatus','아이디는 영문 소문자, 숫자, 밑줄 3~24자로 입력해 주세요.');return;}if(pw.length<8){status('signupStatus','비밀번호는 8자 이상이어야 합니다.');return;}if(pw!==pw2){status('signupStatus','비밀번호가 일치하지 않습니다.');return;}$('signupBtn').disabled=true;try{const {data,error}=await sb.auth.signUp({email:pseudoEmail(name),password:pw,options:{data:{username:name}}});if(error)throw error;if(data.user){alert('회원가입이 완료되었습니다. 로그인해 주세요.');$('loginUsername').value=name;showLogin();status('loginStatus','가입이 완료되었습니다. 아이디와 비밀번호로 로그인해 주세요.',true);}}catch(e){status('signupStatus',e.message);}finally{$('signupBtn').disabled=false;}};
+
+$('loginBtn').onclick=async()=>{
+  const name=$('loginUsername').value.trim();
+  const pw=$('loginPassword').value;
+  if(!name||!pw){
+    status('loginStatus','아이디와 비밀번호를 입력해 주세요.');
+    return;
+  }
+  $('loginBtn').disabled=true;
+  try{
+    const email=name.includes('@')?name:pseudoEmail(name.toLowerCase());
+    const {error}=await sb.auth.signInWithPassword({email,password:pw});
+    if(error)throw error;
+    await afterLogin();
+  }catch(e){
+    status('loginStatus','로그인에 실패했습니다: '+e.message);
+  }finally{
+    $('loginBtn').disabled=false;
+  }
+};
 $('logoutBtn').onclick=async()=>{if(activeChannel)await sb.removeChannel(activeChannel);if(adminChannel)await sb.removeChannel(adminChannel);await sb.auth.signOut();currentUser=null;currentProfile=null;currentConversation=null;setAuthView();showLogin();};
 async function openMemberConversation(){const {data,error}=await sb.from('support_conversations').select('id,subject,status').eq('member_id',currentUser.id).maybeSingle();if(error)throw error;if(data){currentConversation=data;await loadMemberMessages();subscribeMember();}else{$('memberMessages').innerHTML='<div class="empty">첫 메시지를 보내면 상담이 시작됩니다.</div>';}}
 async function loadMemberMessages(){if(!currentConversation)return;const {data,error}=await sb.from('support_messages').select('id,sender_id,body,created_at').eq('conversation_id',currentConversation.id).order('created_at');if(error)throw error;renderMessages('memberMessages',data,currentUser.id);}
