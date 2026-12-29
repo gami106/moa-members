@@ -329,7 +329,12 @@ color:#888!important;
 
 <div>
 <h3 style="color:#e8c46d">바로가기</h3>
-<p>홈페이지 · 소개 · 자료실 · 문의</p>
+<div style="display:flex;gap:18px;flex-wrap:wrap">
+<button onclick="document.querySelector('nav button[data-page=home]').click()">홈페이지</button>
+<button onclick="document.querySelector('nav button[data-page=about]').click()">소개</button>
+<button onclick="document.querySelector('nav button[data-page=resources]').click()">자료실</button>
+<button onclick="document.querySelector('nav button[data-page=contact]').click()">문의</button>
+</div>
 </div>
 
 <div>
