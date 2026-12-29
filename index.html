@@ -168,7 +168,41 @@ async function connectSupabase() {
 
   console.log('MOA MEMBERS 채팅 서버 연결 성공');
 }
+$("adminLoginBtn").onclick = async () => {
+  const email = $("adminEmail").value.trim();
+  const password = $("adminPassword").value;
+  const status = $("adminLoginStatus");
+  const btn = $("adminLoginBtn");
 
+  if (!email || !password) {
+    status.textContent = "이메일과 비밀번호를 입력해 주세요.";
+    return;
+  }
+
+  btn.disabled = true;
+
+  try {
+    const { data, error } = await sb.auth.signInWithPassword({
+      email,
+      password
+    });
+
+    if (error) throw error;
+
+    if (data.user?.app_metadata?.role !== "support_admin") {
+      await sb.auth.signOut();
+      throw new Error("관리자 권한이 없습니다.");
+    }
+
+    status.textContent = "관리자 로그인 성공!";
+    refresh();
+
+  } catch (error) {
+    status.textContent = "로그인 실패: " + error.message;
+  } finally {
+    btn.disabled = false;
+  }
+};
 connectSupabase();
 </script>
   
