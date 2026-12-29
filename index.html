@@ -57,8 +57,21 @@ footer{text-align:center;color:#8b93a3;font-size:12px;padding:24px 0}
 <script>
 let user="",points=0,photos=0,ticketCount=0;const $=id=>document.getElementById(id);
 document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll("main section").forEach(s=>s.classList.toggle("hide",s.id!==b.dataset.tab));}));
-function refresh(){$("who").textContent=user||"비회원";$("memberStat").textContent=user||"비회원";$("pointStat").textContent=points.toLocaleString()+" P";$("balance").textContent=points.toLocaleString()+" P";$("photoStat").textContent=photos+"개";$("adminMember").textContent=user?1:0;$("adminTickets").textContent=ticketCount;$("adminPhotos").textContent=photos;}
-$("joinBtn").onclick=()=>{const n=$("username").value.trim();if(!n){alert("아이디를 입력해 주세요.");return}user=n;$("joinMsg").textContent=n+"님, 테스트 회원으로 접속했습니다.";refresh();};
+function refresh() {
+  const setText = (id, value) => {
+    const el = $(id);
+    if (el) el.textContent = value;
+  };
+
+  setText("who", user || "비회원");
+  setText("memberStat", user || "비회원");
+  setText("pointStat", points.toLocaleString() + " P");
+  setText("balance", points.toLocaleString() + " P");
+  setText("photoStat", photos + "개");
+  setText("adminMember", user ? 1 : 0);
+  setText("adminTickets", ticketCount);
+  setText("adminPhotos", photos);
+}$("joinBtn").onclick=()=>{const n=$("username").value.trim();if(!n){alert("아이디를 입력해 주세요.");return}user=n;$("joinMsg").textContent=n+"님, 테스트 회원으로 접속했습니다.";refresh();};
 $("logoutBtn").onclick=()=>{user="";$("joinMsg").textContent="로그아웃했습니다.";refresh();};
 $("uploadBtn").onclick=()=>{const f=$("photoFile").files[0];if(!f){alert("먼저 사진을 선택해 주세요.");return}if(!f.type.startsWith("image/")){alert("이미지 파일만 선택해 주세요.");return}const url=URL.createObjectURL(f),caption=$("photoCaption").value||"설명 없음";const d=document.createElement("div");d.className="item";const img=document.createElement("img");img.src=url;img.className="preview";img.alt="업로드 미리보기";const p=document.createElement("div");p.textContent=caption;d.append(img,p);$("photoList").prepend(d);photos++;refresh();};
 $("sendBtn").onclick = async () => {
