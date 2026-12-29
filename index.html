@@ -46,7 +46,83 @@ function refresh(){$("who").textContent=user||"비회원";$("memberStat").textCo
 $("joinBtn").onclick=()=>{const n=$("username").value.trim();if(!n){alert("아이디를 입력해 주세요.");return}user=n;$("joinMsg").textContent=n+"님, 테스트 회원으로 접속했습니다.";refresh();};
 $("logoutBtn").onclick=()=>{user="";$("joinMsg").textContent="로그아웃했습니다.";refresh();};
 $("uploadBtn").onclick=()=>{const f=$("photoFile").files[0];if(!f){alert("먼저 사진을 선택해 주세요.");return}if(!f.type.startsWith("image/")){alert("이미지 파일만 선택해 주세요.");return}const url=URL.createObjectURL(f),caption=$("photoCaption").value||"설명 없음";const d=document.createElement("div");d.className="item";const img=document.createElement("img");img.src=url;img.className="preview";img.alt="업로드 미리보기";const p=document.createElement("div");p.textContent=caption;d.append(img,p);$("photoList").prepend(d);photos++;refresh();};
-$("sendBtn").onclick=()=>{const s=$("subject").value.trim(),m=$("message").value.trim();if(!s||!m){alert("제목과 내용을 입력해 주세요.");return}const d=document.createElement("div");d.className="item";const strong=document.createElement("b");strong.textContent=s;const p=document.createElement("p");p.textContent=m;const small=document.createElement("small");small.textContent="접수됨 · 데모 문의(실제 전송되지 않음)";d.append(strong,p,small);$("tickets").prepend(d);ticketCount++;refresh();$("subject").value="";$("message").value="";};
+$("sendBtn").onclick = async () => {
+  const s = $("subject").value.trim();
+  const m = $("message").value.trim();
+
+  if (!s || !m) {
+    alert("제목과 내용을 입력해 주세요.");
+    return;
+  }
+
+  const btn = $("sendBtn");
+  btn.disabled = true;
+
+  try {
+    await connectSupabase();
+
+    const { data: { user }, error: authError } =
+      await sb.auth.getUser();
+
+    if (authError || !user) {
+      throw new Error("로그인이 필요합니다.");
+    }
+
+    // 1. 상담방 생성
+    const { data: conversation, error: convError } =
+      await sb.from("support_conversations")
+.insert({
+  member_id: user.id,
+  subject: s,
+  status: "open"
+})
+        .select("id")
+        .single();
+
+    if (convError) throw convError;
+
+    // 2. 상담 메시지 저장
+    const { error: msgError } =
+      await sb.from("support_messages")
+        .insert({
+          conversation_id: conversation.id,
+          sender_id: user.id,
+          body: m
+        });
+
+    if (msgError) throw msgError;
+
+    // 3. 화면에 접수 결과 표시
+    const d = document.createElement("div");
+    d.className = "item";
+
+    const strong = document.createElement("b");
+    strong.textContent = s;
+
+    const p = document.createElement("p");
+    p.textContent = m;
+
+    const small = document.createElement("small");
+    small.textContent = "접수 완료 · Supabase 저장 성공";
+
+    d.append(strong, p, small);
+    $("tickets").prepend(d);
+
+    ticketCount++;
+    refresh();
+
+    $("subject").value = "";
+    $("message").value = "";
+
+    alert("문의가 정상적으로 접수되었습니다.");
+
+  } catch (error) {
+    console.error("문의 저장 오류:", error);
+    alert("문의 저장에 실패했습니다: " + error.message);
+  } finally {
+    btn.disabled = false;
+  }
+};
 $("creditBtn").onclick=()=>{const n=Math.floor(Number($("amount").value));if(!Number.isFinite(n)||n<1||n>10000){alert("1~10,000 사이의 숫자를 입력해 주세요.");return}points+=n;const d=document.createElement("div");d.className="item";d.textContent="+"+n.toLocaleString()+" P · 테스트 지급";$("ledger").prepend(d);refresh();};
 refresh();
 </script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
