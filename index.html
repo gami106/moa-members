@@ -130,18 +130,32 @@ $("sendBtn").onclick = async () => {
       throw new Error("로그인이 필요합니다.");
     }
 
-    // 1. 상담방 생성
-    const { data: conversation, error: convError } =
-      await sb.from("support_conversations")
-.insert({
-  member_id: user.id,
-  subject: s,
-  status: "open"
-})
-        .select("id")
-        .single();
+   
+// 1. 기존 상담방 조회
+let { data: conversation, error: convError } =
+  await sb.from("support_conversations")
+    .select("id")
+    .eq("member_id", user.id)
+    .maybeSingle();
 
-    if (convError) throw convError;
+if (convError) throw convError;
+
+// 2. 상담방이 없을 때만 새로 생성
+if (!conversation) {
+  const { data: newConversation, error: createError } =
+    await sb.from("support_conversations")
+      .insert({
+        member_id: user.id,
+        subject: s,
+        status: "open"
+      })
+      .select("id")
+      .single();
+
+  if (createError) throw createError;
+  conversation = newConversation;
+}
+
 
     // 2. 상담 메시지 저장
     const { error: msgError } =
