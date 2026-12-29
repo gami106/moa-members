@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MOA MEMBERS</title>
+<style>
+:root{--bg:#101010;--panel:#191919;--gold:#e8c46d;--gold2:#b58a35;--line:#59492d;--text:#f5e6bd;--muted:#b8aa91}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 Arial,sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:17px 6%;border-bottom:1px solid var(--line);background:#090909}
+.brand{font-size:24px;font-weight:800;letter-spacing:2px;color:var(--gold)}.brand small{display:block;font-size:10px;letter-spacing:4px;color:var(--muted);font-weight:500}
+.identity{font-size:12px;color:var(--muted)}.demo-tag{font-size:10px;border:1px solid var(--gold2);border-radius:20px;padding:3px 9px;color:var(--gold)}
+.hero{padding:48px 7%;min-height:210px;background:linear-gradient(90deg,rgba(0,0,0,.82),rgba(0,0,0,.3)),url('7247db55-437b-44ab-9e35-35bb9caab91a.png') center/cover}
+.hero h1{font-size:36px;margin:0 0 7px}.hero p{margin:0;color:#eee}
+nav{display:flex;gap:9px;justify-content:center;padding:14px;flex-wrap:wrap;border-bottom:1px solid var(--line);background:#121212}
+nav button,.btn{border:1px solid var(--gold2);border-radius:9px;background:#211c13;color:var(--text);padding:10px 17px;font-weight:bold;cursor:pointer}
+nav button.active,nav button:hover,.btn.primary{background:linear-gradient(135deg,var(--gold),var(--gold2));color:#17130c}
+main{max-width:1000px;margin:25px auto;padding:0 16px 40px}.panel{display:none;background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:22px;min-height:350px}.panel.active{display:block}
+h2{margin:0 0 5px;color:var(--gold)}.sub{color:var(--muted);font-size:13px;margin:0 0 18px}
+.card,.chat,.list{border:1px solid var(--line);background:linear-gradient(145deg,#242019,#151515);border-radius:12px;padding:16px;margin:12px 0}
+label{display:block;color:var(--gold);font-size:13px;margin:10px 0 5px}
+input,textarea{width:100%;padding:11px;border:1px solid var(--line);border-radius:8px;background:#101010;color:var(--text);font:inherit}
+textarea{min-height:75px;resize:vertical}input:focus,textarea:focus{outline:none;border-color:var(--gold);box-shadow:0 0 8px #e8c46d33}
+.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.status{font-size:12px;color:var(--muted);margin-top:9px}.good{color:#86c99b}.bad{color:#e59b91}.hide{display:none!important}
+.messages{height:300px;overflow:auto;padding:10px;border:1px solid var(--line);border-radius:10px;background:#101010}
+.msg{max-width:84%;padding:10px 13px;margin:8px 0;border:1px solid var(--line);border-radius:12px;background:#252525;overflow-wrap:anywhere;white-space:pre-wrap}.msg.mine{margin-left:auto;background:#3a2d17}.msg small{display:block;color:var(--gold);font-size:10px;margin-bottom:3px}
+.composer{display:flex;gap:8px;margin-top:9px}.composer textarea{min-height:48px}
+.chat-layout{display:grid;grid-template-columns:230px 1fr;gap:12px}.person{display:block;width:100%;text-align:left;padding:10px;margin:7px 0;background:#151515;color:var(--text);border:1px solid var(--line);border-radius:8px;cursor:pointer}
+.gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.photo{border:1px solid var(--line);padding:8px;border-radius:9px;min-width:0}.photo img{width:100%;height:170px;object-fit:cover;border-radius:6px}.photo p{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.balance{font-size:29px;color:var(--gold);font-weight:bold}.notice{font-size:12px;color:var(--muted);border:1px dashed var(--gold2);padding:12px;border-radius:9px;margin-top:14px}
+footer{text-align:center;border-top:1px solid var(--line);padding:20px;color:#999;font-size:12px}
+#toast{display:none;position:fixed;top:18px;right:18px;z-index:9999;background:#3a2d17;color:#f5e6bd;border:1px solid var(--gold);border-radius:10px;padding:13px 17px;max-width:min(90vw,360px);box-shadow:0 5px 22px #0009}
+@media(max-width:680px){header{padding:14px 5%;flex-wrap:wrap}.hero{padding:38px 6%;min-height:180px}.hero h1{font-size:28px}main{padding:0 10px 30px}.panel{padding:15px}.chat-layout{grid-template-columns:1fr}.gallery{grid-template-columns:repeat(2,minmax(0,1fr))}.photo img{height:125px}.messages{height:260px}}
+</style>
+</head>
+<body>
+<div id="toast" role="status"></div>
+<header>
+  <div class="brand">♛ MOA MEMBERS<small>COMMUNITY</small></div>
+  <div class="row"><span class="demo-tag">DEMO</span><span id="identity" class="identity">비회원</span><button id="logoutBtn" class="btn hide">로그아웃</button></div>
+</header>
+<section class="hero"><h1>MOA MEMBERS</h1><p>회원 커뮤니티 공간</p></section>
+<nav id="mainNav">
+  <button data-tab="auth" id="authNav" class="active">로그인</button>
+  <button data-tab="support" class="member-only hide">고객센터</button>
+  <button data-tab="photos" class="member-only hide">사진 게시판</button>
+  <button data-tab="points" class="member-only hide">포인트</button>
+  <button data-tab="admin" id="adminNav" class="hide">관리자 상담</button>
+</nav>
+<main>
+<section id="auth" class="panel active">
+  <div id="loginPane"><h2>로그인</h2><p class="sub">아이디와 비밀번호를 입력해 주세요.</p>
+    <label for="loginUsername">아이디</label><input id="loginUsername" autocomplete="username" placeholder="아이디">
+    <label for="loginPassword">비밀번호</label><input id="loginPassword" type="password" autocomplete="current-password" placeholder="비밀번호">
+    <div class="row" style="margin-top:13px"><button class="btn primary" id="loginBtn">로그인</button><button class="btn" id="showSignup">회원가입</button></div><p id="loginStatus" class="status"></p>
+  </div>
+  <div id="signupPane" class="hide"><h2>회원가입</h2><p class="sub">아이디와 비밀번호로 가입합니다.</p>
+    <label for="signupUsername">아이디</label><input id="signupUsername" minlength="3" maxlength="24" placeholder="영문 소문자, 숫자, 밑줄 3~24자">
+    <label for="signupPassword">비밀번호</label><input id="signupPassword" type="password" minlength="8" placeholder="8자 이상">
+    <label for="signupPassword2">비밀번호 확인</label><input id="signupPassword2" type="password" placeholder="비밀번호 다시 입력">
+    <div class="row" style="margin-top:13px"><button class="btn primary" id="signupBtn">가입하기</button><button class="btn" id="showLogin">로그인으로</button></div><p id="signupStatus" class="status"></p>
+  </div>
+  <div class="notice">회원 로그인과 실시간 상담은 기존 Supabase 프로젝트를 사용합니다. Supabase에서 이메일 확인 설정 및 데이터베이스 보안 정책(RLS)을 올바르게 구성해야 합니다.</div>
+</section>
+
+<section id="support" class="panel">
+  <h2>고객센터</h2><p class="sub">로그인한 회원과 고객센터가 1:1로 상담합니다.</p>
+  <div class="chat"><div><b id="memberRoomTitle">고객센터 상담</b></div><div id="memberMessages" class="messages"><div class="status">상담 내용을 불러오는 중입니다.</div></div>
+  <div class="composer"><textarea id="memberMessage" placeholder="메시지를 입력하세요."></textarea><button class="btn primary" id="memberSend">보내기</button></div><p id="memberChatStatus" class="status"></p></div>
+</section>
+
+<section id="photos" class="panel">
+  <h2>사진 게시판</h2><p class="sub">사진을 선택해 게시판 미리보기에 추가할 수 있습니다.</p>
+  <div class="card"><label for="photoInput">사진 선택</label><input id="photoInput" type="file" accept="image/*" multiple>
+  <label for="photoCaption">사진 설명</label><input id="photoCaption" maxlength="100" placeholder="사진 설명">
+  <button class="btn primary" id="addPhoto" style="margin-top:12px">사진 등록</button>
+  <p class="status">현재는 데모 미리보기입니다. 사진은 서버에 저장되지 않습니다.</p></div>
+  <div id="gallery" class="gallery"></div>
+</section>
+
+<section id="points" class="panel">
+  <h2>포인트</h2><p class="sub">포인트 잔액과 내역을 확인하는 데모 화면입니다.</p>
+  <div class="card"><div>현재 포인트</div><div class="balance"><span id="balance">1,000</span> P</div>
+  <div class="row"><button class="btn primary" id="demoAdd">데모 적립 +100</button><button class="btn" id="demoUse">데모 사용 -100</button></div>
+  <p class="status" id="pointStatus">실제 결제나 금전 충전은 연결되어 있지 않습니다.</p></div>
+  <div class="card"><b style="color:var(--gold)">포인트 내역</b><div id="pointHistory" class="status">초기 데모 포인트 1,000P</div></div>
+  <div class="notice">가상 포인트이며 현금 가치가 없고 출금·환전할 수 없습니다.</div>
+</section>
+
+<section id="admin" class="panel">
+  <h2>관리자 상담</h2><p class="sub">회원별 상담방을 선택해 답변합니다.</p>
+  <div class="chat-layout"><div class="list"><b>회원 상담 목록</b><div id="conversationList" class="status">상담 목록을 불러오는 중입니다.</div></div>
+  <div class="chat"><b id="adminRoomTitle">상담 회원을 선택해 주세요.</b><div id="adminMessages" class="messages"><div class="status">선택된 상담이 없습니다.</div></div>
+  <div class="composer"><textarea id="adminMessage" placeholder="답변을 입력하세요."></textarea><button class="btn primary" id="adminSend" disabled>보내기</button></div><p id="adminChatStatus" class="status"></p></div></div>
+</section>
+</main>
+<footer>MOA MEMBERS · 회원 커뮤니티 데모</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+// 기존 index.html의 Supabase 프로젝트 설정을 유지합니다.
+// publishable/anon 키만 사용하고 service_role 키는 절대 브라우저에 넣지 마세요.
+const SUPABASE_URL='https://utyvpsyaedgzdzwsguke.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY='sb_publishable_2LxF8tyhMKif9GKXw49wjA_muSXvjX5';
+const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+const $=id=>document.getElementById(id);
+let currentUser=null,currentProfile=null,currentConversation=null,activeChannel=null,adminChannel=null;
+let selectedConversation=null,selectedMemberId=null,selectedMemberName='';
+const pseudoEmail=name=>`${name.toLowerCase()}@members.moa.invalid`;
+function showTab(tab){document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));document.querySelectorAll('main .panel').forEach(p=>p.classList.toggle('active',p.id===tab));}
+document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
+function status(id,msg,ok=false){$(id).textContent=msg;$(id).className='status '+(ok?'good':'bad');}
+function isAdmin(){return currentUser?.app_metadata?.role==='support_admin';}
+function setAuthView(){const logged=!!currentUser;$('identity').textContent=logged?(currentProfile?.username||'회원')+'님':'비회원';$('logoutBtn').classList.toggle('hide',!logged);$('authNav').classList.toggle('hide',logged);document.querySelectorAll('.member-only').forEach(x=>x.classList.toggle('hide',!logged));$('adminNav').classList.toggle('hide',!isAdmin());}
+function switchToLogin(){ $('signupPane').classList.add('hide');$('loginPane').classList.remove('hide');$('loginPassword').value='';showTab('auth');}
+$('showSignup').onclick=()=>{$('loginPane').classList.add('hide');$('signupPane').classList.remove('hide');};
+$('showLogin').onclick=switchToLogin;
+async function loadProfile(){const {data,error}=await sb.from('profiles').select('id,username').eq('id',currentUser.id).single();if(error)throw error;currentProfile=data;}
+async function afterLogin(){
+ const {data,error}=await sb.auth.getUser();if(error)throw error;currentUser=data.user;if(!currentUser)return;
+ if(isAdmin())currentProfile={username:'관리자'};else await loadProfile();
+ setAuthView();
+ if(isAdmin()){showTab('admin');await loadAdminConversations();}else{showTab('support');await openMemberConversation();}
+}
+$('signupBtn').onclick=async()=>{
+ const name=$('signupUsername').value.trim().toLowerCase(),pw=$('signupPassword').value,pw2=$('signupPassword2').value;
+ if(!/^[a-z0-9_]{3,24}$/.test(name)){status('signupStatus','아이디는 영문 소문자, 숫자, 밑줄 3~24자로 입력해 주세요.');return;}
+ if(pw.length<8){status('signupStatus','비밀번호는 8자 이상이어야 합니다.');return;}if(pw!==pw2){status('signupStatus','비밀번호가 일치하지 않습니다.');return;}
+ $('signupBtn').disabled=true;
+ try{const {data,error}=await sb.auth.signUp({email:pseudoEmail(name),password:pw,options:{data:{username:name}}});if(error)throw error;
+ if(data.user){alert('회원가입 요청이 완료되었습니다. 로그인해 주세요.');$('loginUsername').value=name;switchToLogin();status('loginStatus','가입 요청이 완료되었습니다. 설정에 따라 이메일 확인이 필요할 수 있습니다.',true);}
+ }catch(e){status('signupStatus',e.message);}finally{$('signupBtn').disabled=false;}
+};
+$('loginBtn').onclick=async()=>{
+ const name=$('loginUsername').value.trim(),pw=$('loginPassword').value;if(!name||!pw){status('loginStatus','아이디와 비밀번호를 입력해 주세요.');return;}
+ $('loginBtn').disabled=true;try{const email=name.includes('@')?name:pseudoEmail(name.toLowerCase());const {error}=await sb.auth.signInWithPassword({email,password:pw});if(error)throw error;await afterLogin();}
+ catch(e){status('loginStatus','로그인에 실패했습니다: '+e.message);}finally{$('loginBtn').disabled=false;}
+};
+$('logoutBtn').onclick=async()=>{if(activeChannel)await sb.removeChannel(activeChannel);if(adminChannel)await sb.removeChannel(adminChannel);await sb.auth.signOut();currentUser=null;currentProfile=null;currentConversation=null;setAuthView();switchToLogin();};
+async function openMemberConversation(){
+ const {data,error}=await sb.from('support_conversations').select('id,subject,status').eq('member_id',currentUser.id).maybeSingle();if(error)throw error;
+ if(data){currentConversation=data;await loadMemberMessages();subscribeMember();}
+ else $('memberMessages').innerHTML='<div class="status">첫 메시지를 보내면 상담이 시작됩니다.</div>';
+}
+async function loadMemberMessages(){
+ if(!currentConversation)return;const {data,error}=await sb.from('support_messages').select('id,sender_id,body,created_at').eq('conversation_id',currentConversation.id).order('created_at');if(error)throw error;renderMessages('memberMessages',data,currentUser.id);
+}
+function renderMessages(target,rows,myId){
+ const box=$(target);box.innerHTML='';if(!rows?.length){box.innerHTML='<div class="status">아직 메시지가 없습니다.</div>';return;}
+ for(const m of rows){const mine=m.sender_id===myId;const el=document.createElement('div');el.className='msg '+(mine?'mine':'');const who=document.createElement('small');who.textContent=mine?(isAdmin()?'관리자':currentProfile?.username||'회원'):(isAdmin()?selectedMemberName:'고객센터');const body=document.createElement('div');body.textContent=m.body;el.append(who,body);box.append(el);}box.scrollTop=box.scrollHeight;
+}
+function toast(message){const t=$('toast');t.textContent='🔔 '+message;t.style.display='block';setTimeout(()=>t.style.display='none',5000);try{const audio=new AudioContext();const osc=audio.createOscillator(),gain=audio.createGain();osc.connect(gain);gain.connect(audio.destination);osc.frequency.value=880;gain.gain.value=.12;osc.start();osc.stop(audio.currentTime+.18);osc.onended=()=>audio.close();}catch(e){}}
+function subscribeMember(){
+ if(activeChannel)sb.removeChannel(activeChannel);
+ activeChannel=sb.channel('member-chat-'+currentConversation.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'support_messages',filter:'conversation_id=eq.'+currentConversation.id},payload=>{const msg=payload.new;if(msg&&msg.sender_id!==currentUser.id)toast('고객센터에서 새 메시지가 도착했습니다.');loadMemberMessages();}).subscribe();
+}
+$('memberSend').onclick=async()=>{
+ const body=$('memberMessage').value.trim();if(!body||!currentUser)return;
+ try{if(!currentConversation){const {data,error}=await sb.from('support_conversations').insert({member_id:currentUser.id,subject:'고객센터 상담',status:'open'}).select('id,subject,status').single();if(error)throw error;currentConversation=data;subscribeMember();}
+ const {error}=await sb.from('support_messages').insert({conversation_id:currentConversation.id,sender_id:currentUser.id,body});if(error)throw error;$('memberMessage').value='';await loadMemberMessages();status('memberChatStatus','메시지를 보냈습니다.',true);
+ }catch(e){status('memberChatStatus','전송 실패: '+e.message);}
+};
+async function loadAdminConversations(){
+ const {data,error}=await sb.from('support_conversations').select('id,member_id,status,created_at').order('created_at',{ascending:false});if(error)throw error;
+ const ids=[...new Set((data||[]).map(x=>x.member_id))];let profiles=[];
+ if(ids.length){const r=await sb.from('profiles').select('id,username').in('id',ids);if(r.error)throw r.error;profiles=r.data||[];}
+ const map=Object.fromEntries(profiles.map(p=>[p.id,p.username]));const box=$('conversationList');box.innerHTML='';
+ if(!data?.length){box.textContent='아직 상담 요청이 없습니다.';return;}
+ for(const c of data){const b=document.createElement('button');b.className='person';b.type='button';b.textContent=(map[c.member_id]||'회원')+' · '+c.status;b.onclick=()=>selectAdminConversation(c,map[c.member_id]||'회원');box.append(b);}
+}
+async function selectAdminConversation(c,name){
+ selectedConversation=c;selectedMemberId=c.member_id;selectedMemberName=name;$('adminRoomTitle').textContent=name+'님과의 상담';$('adminSend').disabled=false;await loadAdminMessages();
+ if(adminChannel)sb.removeChannel(adminChannel);
+ adminChannel=sb.channel('admin-chat-'+c.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'support_messages',filter:'conversation_id=eq.'+c.id},payload=>{const msg=payload.new;if(msg&&msg.sender_id!==currentUser.id)toast(name+' 회원의 새 메시지가 도착했습니다.');loadAdminMessages();}).subscribe();
+}
+async function loadAdminMessages(){if(!selectedConversation)return;const {data,error}=await sb.from('support_messages').select('id,sender_id,body,created_at').eq('conversation_id',selectedConversation.id).order('created_at');if(error)throw error;renderMessages('adminMessages',data,currentUser.id);}
+$('adminSend').onclick=async()=>{const body=$('adminMessage').value.trim();if(!body||!selectedConversation)return;try{const {error}=await sb.from('support_messages').insert({conversation_id:selectedConversation.id,sender_id:currentUser.id,body});if(error)throw error;$('adminMessage').value='';await loadAdminMessages();status('adminChatStatus','답변을 보냈습니다.',true);}catch(e){status('adminChatStatus','전송 실패: '+e.message);}};
+sb.auth.onAuthStateChange(async(event)=>{if(event==='SIGNED_OUT'){currentUser=null;currentProfile=null;setAuthView();}});
+(async()=>{try{const {data}=await sb.auth.getSession();if(data.session)await afterLogin();else setAuthView();}catch(e){console.error(e);}})();
+
+// 사진 게시판: 브라우저 미리보기만 지원하며 서버 저장은 별도 Storage 설정이 필요합니다.
+let pendingPhotos=[];
+$('photoInput').addEventListener('change',e=>{pendingPhotos=[...e.target.files].filter(f=>f.type.startsWith('image/'));});
+$('addPhoto').onclick=()=>{if(!pendingPhotos.length){alert('먼저 사진을 선택해 주세요.');return;}const caption=$('photoCaption').value.trim();pendingPhotos.forEach(file=>{const card=document.createElement('article');card.className='photo';const img=document.createElement('img');img.src=URL.createObjectURL(file);img.alt=caption||'사진';const p=document.createElement('p');p.textContent=caption||file.name;card.append(img,p);$('gallery').prepend(card);});pendingPhotos=[];$('photoInput').value='';$('photoCaption').value='';};
+
+// 포인트는 테스트용 가상 수치입니다. 실제 충전·결제는 연결하지 않습니다.
+let points=1000;
+function updatePoints(label,delta){points+=delta;$('balance').textContent=points.toLocaleString('ko-KR');const line=document.createElement('div');line.textContent=label+' · '+(delta>0?'+':'')+delta+'P';$('pointHistory').prepend(line);}
+$('demoAdd').onclick=()=>updatePoints('데모 적립',100);
+$('demoUse').onclick=()=>{if(points<100){$('pointStatus').textContent='포인트가 부족합니다.';return;}updatePoints('데모 사용',-100);};
+</script>
+</body>
+</html>
