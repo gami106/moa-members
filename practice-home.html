@@ -36,8 +36,20 @@ nav button.active{color:#e8c46d;border-bottom:2px solid #e8c46d;padding-bottom:8
 .hero h1{font-size:42px}
 .hero p{font-size:18px;line-height:1.8}
 .container{padding:55px 7%;min-height:430px}
-.card{padding:28px;margin:15px 0;border:1px solid #9c7835;border-radius:12px;background:#191919}
-h2{color:#e8c46d}
+.card{
+padding:32px;
+margin:15px 0;
+border:1px solid #c9a34a;
+border-radius:16px;
+background:linear-gradient(145deg,#242019,#151515);
+box-shadow:0 5px 20px rgba(201,163,74,.12);
+transition:all .3s ease;
+}
+.card:hover{
+transform:translateY(-5px);
+border-color:#e8c46d;
+box-shadow:0 8px 25px rgba(201,163,74,.2);
+}h2{color:#e8c46d}
 footer{text-align:center;padding:30px;color:#aaa;border-top:1px solid #59492d}
 @media(max-width:650px){
 header{flex-wrap:wrap;gap:18px}
