@@ -52,10 +52,34 @@ box-shadow:0 8px 25px rgba(201,163,74,.2);
 }h2{color:#e8c46d}
 footer{text-align:center;padding:30px;color:#aaa;border-top:1px solid #59492d}
 @media(max-width:650px){
-header{flex-wrap:wrap;gap:18px}
-nav{gap:14px}
-nav button{font-size:14px}
-.hero h1{font-size:30px}
+header{
+flex-direction:column;
+align-items:center;
+gap:15px;
+padding:18px 12px;
+}
+.logo{
+font-size:23px;
+}
+nav{
+display:flex;
+gap:20px;
+justify-content:center;
+flex-wrap:wrap;
+}
+nav button{
+font-size:14px;
+}
+.hero{
+min-height:350px;
+padding:75px 7%;
+}
+.hero h1{
+font-size:30px;
+}
+.container{
+padding:30px 5%;
+}
 .container>div{
 grid-template-columns:1fr!important;
 }
