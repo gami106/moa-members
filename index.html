@@ -390,7 +390,7 @@ async function loadMyInquiries() {
 
     const { data: conversations, error } = await sb
       .from("support_conversations")
-      .select("id, subject, status, created_at")
+      .select("id, member_id, subject, status, created_at")
       .eq("member_id", userId)
       .order("created_at", { ascending: false });
 
@@ -426,8 +426,8 @@ async function loadMyInquiries() {
       for (const m of messages || []) {
         const p = document.createElement("p");
         p.textContent =
-          (m.sender_id === userId ? "나: " : "관리자 답변: ") +
-          m.body;
+          (m.sender_id === c.member_id ? "나: " : "고객센터: ") +
+m.body;
         card.appendChild(p);
       }
 
