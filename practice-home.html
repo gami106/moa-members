@@ -1,0 +1,103 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MOA MEMBERS</title>
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:#101010;
+  color:#f5e6bd;
+  font-family:Arial,sans-serif;
+}
+header{
+  padding:22px 6%;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  border-bottom:1px solid #9c7835;
+}
+.logo{font-size:25px;font-weight:bold}
+nav a{
+  color:#f5e6bd;
+  text-decoration:none;
+  margin-left:25px;
+}
+.hero{
+  min-height:480px;
+  padding:100px 8%;
+  background:
+  linear-gradient(90deg,rgba(0,0,0,.8),rgba(0,0,0,.1)),
+  url('7247db55-437b-44ab-9e35-35bb9caab91a.png') center/cover;
+}
+.hero h1{font-size:42px}
+.hero p{font-size:18px;line-height:1.8}
+.container{padding:45px 6%}
+.cards{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:20px;
+}
+.card{
+  padding:30px;
+  border:1px solid #9c7835;
+  border-radius:15px;
+  background:#191919;
+}
+.card h2{color:#e8c46d}
+footer{
+  text-align:center;
+  padding:35px;
+  color:#aaa;
+  border-top:1px solid #59492d;
+}
+@media(max-width:650px){
+  header{flex-wrap:wrap;gap:15px}
+  nav a{margin:0 10px 0 0}
+  .hero h1{font-size:30px}
+  .cards{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">MOA MEMBERS</div>
+  <nav>
+    <a href="#home">홈</a>
+    <a href="#about">소개</a>
+    <a href="#resources">자료실</a>
+    <a href="#contact">문의</a>
+  </nav>
+</header>
+
+<section class="hero" id="home">
+  <h1>MOA MEMBERS</h1>
+  <p>회원 전용 정보 및 커뮤니티 공간</p>
+  <p>다양한 정보와 소식을 편리하게 확인하세요.</p>
+</section>
+
+<section class="container" id="about">
+  <div class="cards">
+    <div class="card">
+      <h2>서비스 소개</h2>
+      <p>사이트와 서비스에 관한 안내입니다.</p>
+    </div>
+    <div class="card" id="resources">
+      <h2>자료실</h2>
+      <p>유용한 자료와 정보를 확인하세요.</p>
+    </div>
+    <div class="card" id="contact">
+      <h2>문의 안내</h2>
+      <p>운영 관련 문의 안내 공간입니다.</p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  MOA MEMBERS · 홈페이지 연습 프로젝트
+</footer>
+</body>
+</html>
