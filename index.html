@@ -948,18 +948,37 @@ async function loadAdminTopups(){
     const info=document.createElement('div');
     info.textContent=`${names[row.user_id]||'회원'} · ${Number(row.amount).toLocaleString('ko-KR')}원 · ${labels[row.status]||row.status} · ${new Date(row.created_at).toLocaleString('ko-KR')}`;
     card.append(info);
+    const actions=document.createElement('div');actions.className='row';actions.style.marginTop='10px';
     if(row.status==='pending'){
-      const actions=document.createElement('div');actions.className='row';actions.style.marginTop='10px';
       const approve=document.createElement('button');approve.className='btn primary';approve.textContent='입금 확인 및 승인';
       approve.onclick=()=>reviewTopup(row.id,'approve');
       const reject=document.createElement('button');reject.className='btn';reject.textContent='반려';
       reject.onclick=()=>reviewTopup(row.id,'reject');
-      actions.append(approve,reject);card.append(actions);
+      actions.append(approve,reject);
     }
+    const remove=document.createElement('button');remove.className='btn';remove.textContent='기록 삭제';
+    remove.onclick=()=>deleteTopupRecord(row.id,row.status);
+    actions.append(remove);card.append(actions);
     box.append(card);
   });
 }
 $('refreshAdminTopups')?.addEventListener('click',()=>loadAdminTopups());
+async function deleteTopupRecord(id,rowStatus){
+  const approved=rowStatus==='approved';
+  const warning=approved?'
+
+주의: 승인된 충전 기록만 삭제되며 이미 적립된 회원 포인트는 차감되지 않습니다.':'';
+  if(!confirm('이 포인트 충전 기록을 삭제할까요? 삭제 후 복구할 수 없습니다.'+warning))return;
+  status('adminTopupStatus','충전 기록 삭제 중입니다.');
+  try{
+    const {error}=await sb.from('point_topup_requests').delete().eq('id',id);
+    if(error)throw error;
+    status('adminTopupStatus','충전 기록을 삭제했습니다.',true);
+    await loadAdminTopups();
+  }catch(e){
+    status('adminTopupStatus','삭제 실패: '+e.message+' (Supabase에서 관리자 DELETE RLS 정책을 확인해 주세요.)');
+  }
+}
 async function reviewTopup(id,action){
   const label=action==='approve'?'승인':'반려';
   if(!confirm(`이 충전 신청을 ${label} 처리할까요?`))return;
