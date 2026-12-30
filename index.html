@@ -246,18 +246,13 @@ footer{text-align:center;border-top:1px solid #5b4628;padding:22px;color:#a99b83
 
 <section id="points" class="panel">
   <h2>포인트 충전</h2>
-  <p class="sub">충전 신청 후 관리자 확인을 거쳐 포인트가 적립됩니다.</p>
-
+  <p class="sub">충전 신청 후 관리자 확인이 완료되면 포인트가 적립됩니다.</p>
   <div class="card">
     <div>현재 보유 포인트</div>
-    <div class="balance">
-      <span id="balance">1,000</span> P
-    </div>
+    <div class="balance"><span id="balance">0</span> P</div>
   </div>
-
   <div class="card">
     <b style="color:var(--gold)">충전 신청</b>
-
     <label for="topupAmount">충전 신청 금액</label>
     <select id="topupAmount">
       <option value="">금액을 선택하세요</option>
@@ -266,32 +261,17 @@ footer{text-align:center;border-top:1px solid #5b4628;padding:22px;color:#a99b83
       <option value="50000">50,000원</option>
       <option value="100000">100,000원</option>
     </select>
-
-    <p class="status">
-      현재 테스트 화면입니다.
-      실제 입금이나 포인트 적립은 진행되지 않습니다.
-    </p>
-
-    <button class="btn primary" id="requestTopup" disabled>
-      충전 신청 기능 준비 중
-    </button>
+    <p class="notice">충전 계좌와 입금 안내는 관리자에게 확인해 주세요. 입금 확인 전에는 포인트가 적립되지 않습니다.</p>
+    <button class="btn primary" id="requestTopup" style="margin-top:12px">충전 신청하기</button>
+    <p id="topupStatus" class="status" aria-live="polite"></p>
   </div>
-
   <div class="card">
     <b style="color:var(--gold)">충전 신청 내역</b>
-    <div class="status">아직 신청 내역이 없습니다.</div>
+    <div id="topupHistory" class="status">로그인 후 신청 내역을 확인할 수 있습니다.</div>
   </div>
-
   <div class="card">
     <b style="color:var(--gold)">포인트 적립 내역</b>
-    <div id="pointHistory" class="status">
-      초기 데모 포인트 1,000P
-    </div>
-  </div>
-
-  <div style="display:none">
-    <button id="demoAdd"></button>
-    <button id="demoUse"></button>
+    <div id="pointHistory" class="status">로그인 후 확인할 수 있습니다.</div>
   </div>
 </section>
 
@@ -302,7 +282,7 @@ footer{text-align:center;border-top:1px solid #5b4628;padding:22px;color:#a99b83
   <div class="composer"><textarea id="adminMessage" placeholder="답변을 입력하세요."></textarea><button class="btn primary" id="adminSend" disabled>보내기</button></div><p id="adminChatStatus" class="status"></p></div></div>
 </section>
 </main>
-<footer>MOA MEMBERS · 회원 커뮤니티 데모</footer>
+<footer>MOA MEMBERS · 회원 커뮤니티</footer>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -342,12 +322,12 @@ function setAuthView(){const logged=!!currentUser;$('identity').textContent=logg
 function switchToLogin(){ $('signupPane').classList.add('hide');$('loginPane').classList.remove('hide');$('loginPassword').value='';showTab('auth');}
 $('showSignup').onclick=()=>{$('loginPane').classList.add('hide');$('signupPane').classList.remove('hide');};
 $('showLogin').onclick=switchToLogin;
-async function loadProfile(){const {data,error}=await sb.from('profiles').select('id,username').eq('id',currentUser.id).single();if(error)throw error;currentProfile=data;}
+async function loadProfile(){const {data,error}=await sb.from('profiles').select('id,username,points_balance').eq('id',currentUser.id).single();if(error)throw error;currentProfile=data;renderPointBalance();}
 async function afterLogin(){
  const {data,error}=await sb.auth.getUser();if(error)throw error;currentUser=data.user;if(!currentUser)return;
  if(isAdmin())currentProfile={username:'관리자'};else await loadProfile();
  setAuthView();
- if(isAdmin()){showTab('admin');await loadAdminConversations();}else{showTab('support');await openMemberConversation();}
+ if(isAdmin()){showTab('admin');await loadAdminConversations();await loadAdminTopups();}else{renderPointBalance();showTab('support');await openMemberConversation();}
 }
 $('signupBtn').onclick=async()=>{
  const name=$('signupUsername').value.trim().toLowerCase(),pw=$('signupPassword').value,pw2=$('signupPassword2').value;
@@ -410,11 +390,86 @@ let pendingPhotos=[];
 $('photoInput').addEventListener('change',e=>{pendingPhotos=[...e.target.files].filter(f=>f.type.startsWith('image/'));});
 $('addPhoto').onclick=()=>{if(!pendingPhotos.length){alert('먼저 사진을 선택해 주세요.');return;}const caption=$('photoCaption').value.trim();pendingPhotos.forEach(file=>{const card=document.createElement('article');card.className='photo';const img=document.createElement('img');img.src=URL.createObjectURL(file);img.alt=caption||'사진';const p=document.createElement('p');p.textContent=caption||file.name;card.append(img,p);$('gallery').prepend(card);});pendingPhotos=[];$('photoInput').value='';$('photoCaption').value='';};
 
-// 포인트는 테스트용 가상 수치입니다. 실제 충전·결제는 연결하지 않습니다.
-let points=1000;
-function updatePoints(label,delta){points+=delta;$('balance').textContent=points.toLocaleString('ko-KR');const line=document.createElement('div');line.textContent=label+' · '+(delta>0?'+':'')+delta+'P';$('pointHistory').prepend(line);}
-$('demoAdd').onclick=()=>updatePoints('데모 적립',100);
-$('demoUse').onclick=()=>{if(points<100){$('pointStatus').textContent='포인트가 부족합니다.';return;}updatePoints('데모 사용',-100);};
+// 포인트 충전 신청: 회원 신청은 DB에 저장하고, 승인에 따른 적립은 서버 RPC에서만 처리합니다.
+function renderPointBalance(){
+  if(!$('balance')) return;
+  const value=Number(currentProfile?.points_balance ?? 0);
+  $('balance').textContent=value.toLocaleString('ko-KR');
+}
+async function loadTopupHistory(){
+  if(!currentUser) return;
+  const box=$('topupHistory'); if(!box) return;
+  const {data,error}=await sb.from('point_topup_requests')
+    .select('id,amount,status,created_at,reviewed_at')
+    .eq('user_id',currentUser.id).order('created_at',{ascending:false}).limit(30);
+  if(error){box.textContent='신청 내역을 불러오지 못했습니다: '+error.message;return;}
+  box.innerHTML='';
+  if(!data?.length){box.textContent='아직 충전 신청 내역이 없습니다.';return;}
+  const labels={pending:'승인 대기',approved:'승인 완료',rejected:'반려'};
+  data.forEach(row=>{
+    const line=document.createElement('div');line.className='list';
+    const when=new Date(row.created_at).toLocaleString('ko-KR');
+    line.textContent=`${Number(row.amount).toLocaleString('ko-KR')}원 · ${labels[row.status]||row.status} · ${when}`;
+    box.append(line);
+  });
+}
+$('requestTopup').onclick=async()=>{
+  const amount=Number($('topupAmount').value);
+  if(!currentUser){status('topupStatus','충전 신청 전에 로그인해 주세요.');showTab('auth');return;}
+  if(![10000,30000,50000,100000].includes(amount)){status('topupStatus','충전 금액을 선택해 주세요.');return;}
+  const btn=$('requestTopup');btn.disabled=true;
+  try{
+    const {error}=await sb.from('point_topup_requests').insert({user_id:currentUser.id,amount,status:'pending'});
+    if(error) throw error;
+    status('topupStatus','충전 신청이 접수되었습니다. 입금 확인 및 관리자 승인 후 포인트가 적립됩니다.',true);
+    $('topupAmount').value='';
+    await loadTopupHistory();
+  }catch(e){status('topupStatus','신청 실패: '+e.message);}
+  finally{btn.disabled=false;}
+};
+async function loadAdminTopups(){
+  const box=$('adminTopupList');if(!box||!isAdmin())return;
+  const {data,error}=await sb.from('point_topup_requests')
+    .select('id,user_id,amount,status,created_at').order('created_at',{ascending:false}).limit(100);
+  if(error){box.textContent='충전 신청을 불러오지 못했습니다: '+error.message;return;}
+  box.innerHTML='';
+  if(!data?.length){box.textContent='충전 신청이 없습니다.';return;}
+  const ids=[...new Set(data.map(x=>x.user_id))];
+  const pr=await sb.from('profiles').select('id,username').in('id',ids);
+  if(pr.error){box.textContent='회원 정보를 불러오지 못했습니다: '+pr.error.message;return;}
+  const names=Object.fromEntries((pr.data||[]).map(x=>[x.id,x.username]));
+  const labels={pending:'승인 대기',approved:'승인 완료',rejected:'반려'};
+  data.forEach(row=>{
+    const card=document.createElement('div');card.className='list';
+    const info=document.createElement('div');
+    info.textContent=`${names[row.user_id]||'회원'} · ${Number(row.amount).toLocaleString('ko-KR')}원 · ${labels[row.status]||row.status} · ${new Date(row.created_at).toLocaleString('ko-KR')}`;
+    card.append(info);
+    if(row.status==='pending'){
+      const actions=document.createElement('div');actions.className='row';actions.style.marginTop='10px';
+      const approve=document.createElement('button');approve.className='btn primary';approve.textContent='입금 확인 및 승인';
+      approve.onclick=()=>reviewTopup(row.id,'approve');
+      const reject=document.createElement('button');reject.className='btn';reject.textContent='반려';
+      reject.onclick=()=>reviewTopup(row.id,'reject');
+      actions.append(approve,reject);card.append(actions);
+    }
+    box.append(card);
+  });
+}
+async function reviewTopup(id,action){
+  const label=action==='approve'?'승인':'반려';
+  if(!confirm(`이 충전 신청을 ${label} 처리할까요?`))return;
+  status('adminTopupStatus',`${label} 처리 중입니다.`);
+  const rpc=action==='approve'?'approve_point_topup':'reject_point_topup';
+  try{
+    const {error}=await sb.rpc(rpc,{p_request_id:id});
+    if(error)throw error;
+    status('adminTopupStatus',`충전 신청이 ${label} 처리되었습니다.`,true);
+    await loadAdminTopups();
+  }catch(e){status('adminTopupStatus',`처리 실패: ${e.message}`);}
+}
+document.querySelector('[data-tab="points"]').addEventListener('click',()=>{
+  if(currentUser){renderPointBalance();loadTopupHistory();}
+});
 </script>
 </body>
 </html>
