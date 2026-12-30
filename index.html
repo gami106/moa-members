@@ -969,10 +969,16 @@ async function deleteTopupRecord(id,rowStatus){
   if(!confirm('이 포인트 충전 기록을 삭제할까요? 삭제 후 복구할 수 없습니다.'+warning))return;
   status('adminTopupStatus','충전 기록 삭제 중입니다.');
   try{
-    const {error}=await sb.from('point_topup_requests').delete().eq('id',id);
+    // RLS may silently filter a DELETE and return no error. Request the deleted id
+    // so the UI only reports success when a row was actually removed.
+    const {data:deletedRows,error}=await sb.from('point_topup_requests')
+      .delete().eq('id',id).select('id');
     if(error)throw error;
-    status('adminTopupStatus','충전 기록을 삭제했습니다.',true);
+    if(!deletedRows || deletedRows.length===0){
+      throw new Error('삭제된 기록이 없습니다. point_topup_requests 테이블의 관리자 DELETE RLS 정책을 확인해 주세요.');
+    }
     await loadAdminTopups();
+    status('adminTopupStatus','충전 기록을 실제로 삭제했습니다.',true);
   }catch(e){
     status('adminTopupStatus','삭제 실패: '+e.message+' (Supabase에서 관리자 DELETE RLS 정책을 확인해 주세요.)');
   }
