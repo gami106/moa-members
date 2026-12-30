@@ -434,6 +434,7 @@ function showTab(tab){
  document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
  document.querySelectorAll('main .panel').forEach(p=>p.classList.toggle('active',p.id===tab));
  if(tab==='admin' && isAdmin()){
+   subscribeAdminNotifications();
    loadAdminTopups();
    loadAdminConversations();
  }
@@ -469,7 +470,7 @@ async function afterLogin(){
  const {data,error}=await sb.auth.getUser();if(error)throw error;currentUser=data.user;if(!currentUser)return;
  if(isAdmin())currentProfile={username:'관리자'};else await loadProfile();
  setAuthView();
- if(isAdmin()){showTab('home');await loadAdminConversations();await loadAdminTopups();}else{renderPointBalance();showTab('home');await openMemberConversation();}
+ if(isAdmin()){subscribeAdminNotifications();showTab('home');await loadAdminConversations();await loadAdminTopups();}else{renderPointBalance();showTab('home');await openMemberConversation();}
 }
 $('signupBtn').onclick=async()=>{
  const name=$('signupUsername').value.trim().toLowerCase(),pw=$('signupPassword').value,pw2=$('signupPassword2').value;
@@ -485,7 +486,7 @@ $('loginBtn').onclick=async()=>{
  $('loginBtn').disabled=true;try{const email=name.includes('@')?name:pseudoEmail(name.toLowerCase());const {error}=await sb.auth.signInWithPassword({email,password:pw});if(error)throw error;await afterLogin();}
  catch(e){status('loginStatus','로그인에 실패했습니다: '+e.message);}finally{$('loginBtn').disabled=false;}
 };
-$('logoutBtn').onclick=async()=>{if(activeChannel)await sb.removeChannel(activeChannel);if(adminChannel)await sb.removeChannel(adminChannel);await sb.auth.signOut();currentUser=null;currentProfile=null;currentConversation=null;setAuthView();showTab('home');};
+$('logoutBtn').onclick=async()=>{if(activeChannel)await sb.removeChannel(activeChannel);if(adminChannel)await sb.removeChannel(adminChannel);activeChannel=null;adminChannel=null;await sb.auth.signOut();currentUser=null;currentProfile=null;currentConversation=null;selectedConversation=null;setAuthView();showTab('home');};
 async function openMemberConversation(){
  const {data,error}=await sb.from('support_conversations').select('id,subject,status').eq('member_id',currentUser.id).maybeSingle();if(error)throw error;
  if(data){currentConversation=data;await loadMemberMessages();subscribeMember();}
@@ -517,10 +518,31 @@ async function loadAdminConversations(){
  if(!data?.length){box.textContent='아직 상담 요청이 없습니다.';return;}
  for(const c of data){const b=document.createElement('button');b.className='person';b.type='button';b.textContent=(map[c.member_id]||'회원')+' · '+c.status;b.onclick=()=>selectAdminConversation(c,map[c.member_id]||'회원');box.append(b);}
 }
+// 관리자는 선택한 상담방 하나가 아니라 모든 회원의 메시지를 한 번에 구독합니다.
+function subscribeAdminNotifications(){
+ if(!isAdmin()||adminChannel)return;
+ adminChannel=sb.channel('admin-all-support-messages')
+  .on('postgres_changes',{event:'INSERT',schema:'public',table:'support_messages'},async payload=>{
+    const msg=payload.new;
+    if(!msg||msg.sender_id===currentUser?.id)return;
+    let memberName='회원';
+    try{
+      const {data:conversation}=await sb.from('support_conversations').select('member_id').eq('id',msg.conversation_id).maybeSingle();
+      if(conversation?.member_id){
+        const {data:profile}=await sb.from('profiles').select('username').eq('id',conversation.member_id).maybeSingle();
+        if(profile?.username)memberName=profile.username;
+      }
+    }catch(e){console.warn('상담 회원 이름 조회 실패:',e);}
+    toast(memberName+' 회원의 새 상담 메시지가 도착했습니다.');
+    await loadAdminConversations();
+    if(selectedConversation?.id===msg.conversation_id)await loadAdminMessages();
+  })
+  .subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.error('전체 상담 알림 구독 실패:',status);});
+}
 async function selectAdminConversation(c,name){
  selectedConversation=c;selectedMemberId=c.member_id;selectedMemberName=name;$('adminRoomTitle').textContent=name+'님과의 상담';$('adminSend').disabled=false;await loadAdminMessages();
- if(adminChannel)sb.removeChannel(adminChannel);
- adminChannel=sb.channel('admin-chat-'+c.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'support_messages',filter:'conversation_id=eq.'+c.id},payload=>{const msg=payload.new;if(msg&&msg.sender_id!==currentUser.id)toast(name+' 회원의 새 메시지가 도착했습니다.');loadAdminMessages();}).subscribe();
+ // 알림 구독은 방을 클릭할 때마다 바꾸지 않고 전체 상담방을 계속 감시합니다.
+ subscribeAdminNotifications();
 }
 async function loadAdminMessages(){if(!selectedConversation)return;const {data,error}=await sb.from('support_messages').select('id,sender_id,body,created_at').eq('conversation_id',selectedConversation.id).order('created_at');if(error)throw error;renderMessages('adminMessages',data,currentUser.id);}
 $('adminSend').onclick=async()=>{const body=$('adminMessage').value.trim();if(!body||!selectedConversation)return;try{const {error}=await sb.from('support_messages').insert({conversation_id:selectedConversation.id,sender_id:currentUser.id,body});if(error)throw error;$('adminMessage').value='';await loadAdminMessages();status('adminChatStatus','답변을 보냈습니다.',true);}catch(e){status('adminChatStatus','전송 실패: '+e.message);}};
