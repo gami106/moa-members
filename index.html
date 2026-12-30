@@ -486,16 +486,24 @@ async function showTab(tab){
      // 기존 상담방이 있더라도 매번 서버에서 상담방과 최신 메시지를 다시 확인합니다.
      await openMemberConversation();
    }else if(tab==='admin'&&isAdmin()){
-     // 관리자 화면 재진입 시 충전 신청, 회원 상담 목록, 선택된 대화 내용을 모두 다시 조회합니다.
+     // 관리자 메뉴 재진입 시 목록과 대화를 다시 읽고, 삭제된 상담방의 선택 상태를 비웁니다.
      subscribeAdminNotifications();
      await loadAdminTopups();
      await loadAdminConversations();
-     if(selectedConversation)await loadAdminMessages();
-     else{
+     if(selectedConversation){
+       const {data:stillExists,error:checkError}=await sb.from('support_conversations').select('id').eq('id',selectedConversation.id).maybeSingle();
+       if(checkError)throw checkError;
+       if(stillExists)await loadAdminMessages();
+       else{
+         selectedConversation=null;selectedMemberId=null;selectedMemberName='';
+         $('adminMessages').innerHTML='<div class="status">상담 회원을 선택해 주세요.</div>';
+         $('adminRoomTitle').textContent='상담 회원을 선택해 주세요.';
+         $('adminSend').disabled=true;setAdminDeleteButtons(false);
+       }
+     }else{
        $('adminMessages').innerHTML='<div class="status">상담 회원을 선택해 주세요.</div>';
        $('adminRoomTitle').textContent='상담 회원을 선택해 주세요.';
-       $('adminSend').disabled=true;
-       setAdminDeleteButtons(false);
+       $('adminSend').disabled=true;setAdminDeleteButtons(false);
      }
    }else if(tab==='auth'&&!currentUser){
      // 로그인 화면으로 돌아오면 회원가입 화면이 열려 있던 상태를 로그인 화면으로 정리합니다.
@@ -559,9 +567,21 @@ $('loginBtn').onclick=async()=>{
 };
 $('logoutBtn').onclick=async()=>{if(activeChannel)await sb.removeChannel(activeChannel);if(adminChannel)await sb.removeChannel(adminChannel);activeChannel=null;adminChannel=null;await sb.auth.signOut();currentUser=null;currentProfile=null;currentConversation=null;selectedConversation=null;setMemberUnreadBadge(0);setFloatingChatBadge(0);setAuthView();showTab('home');};
 async function openMemberConversation(){
- const {data,error}=await sb.from('support_conversations').select('id,subject,status').eq('member_id',currentUser.id).maybeSingle();if(error)throw error;
- if(data){currentConversation=data;await loadMemberMessages(false);subscribeMember();await updateMemberUnreadCount();}
- else $('memberMessages').innerHTML='<div class="status">첫 메시지를 보내면 상담이 시작됩니다.</div>';
+ const {data,error}=await sb.from('support_conversations').select('id,subject,status').eq('member_id',currentUser.id).maybeSingle();
+ if(error)throw error;
+ if(data){
+   const changed=!currentConversation||String(currentConversation.id)!==String(data.id);
+   currentConversation=data;
+   await loadMemberMessages(isMemberChatActuallyOpen());
+   if(changed||!activeChannel)subscribeMember();
+   await updateMemberUnreadCount();
+ }else{
+   currentConversation=null;
+   if(activeChannel){await sb.removeChannel(activeChannel);activeChannel=null;}
+   $('memberMessages').innerHTML='<div class="status">첫 메시지를 보내면 상담이 시작됩니다.</div>';
+   $('memberRoomTitle').textContent='고객센터 상담';
+   setMemberUnreadBadge(0);setFloatingChatBadge(0);
+ }
 }
 async function loadMemberMessages(markAsRead=false){
  if(!currentConversation)return;
@@ -790,6 +810,27 @@ async function loadAdminMessages(){
  renderMessages('adminMessages',data,currentUser.id,receipts);
 }
 $('adminSend').onclick=async()=>{const body=$('adminMessage').value.trim();if(!body||!selectedConversation)return;try{const {error}=await sb.from('support_messages').insert({conversation_id:selectedConversation.id,sender_id:currentUser.id,body});if(error)throw error;$('adminMessage').value='';await loadAdminMessages();status('adminChatStatus','답변을 보냈습니다.',true);}catch(e){status('adminChatStatus','전송 실패: '+e.message);}};
+// Realtime 누락 시에도 양쪽 상담창이 자동으로 동기화되도록 보조 갱신합니다.
+let chatSyncBusy=false;
+async function syncVisibleChat(){
+ if(chatSyncBusy||!currentUser||document.visibilityState!=='visible')return;
+ const memberOpen=isMemberChatActuallyOpen();
+ const adminOpen=isAdminChatActuallyOpen();
+ if(!memberOpen&&!adminOpen)return;
+ chatSyncBusy=true;
+ try{
+   if(memberOpen)await openMemberConversation();
+   else if(adminOpen){
+     await loadAdminConversations();
+     if(selectedConversation)await loadAdminMessages();
+   }
+ }catch(e){console.warn('채팅 자동 동기화 실패:',e);}
+ finally{chatSyncBusy=false;}
+}
+setInterval(syncVisibleChat,4000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncVisibleChat();});
+window.addEventListener('focus',syncVisibleChat);
+
 sb.auth.onAuthStateChange(async(event)=>{if(event==='SIGNED_OUT'){currentUser=null;currentProfile=null;setFloatingChatBadge(0);setAuthView();}});
 (async()=>{try{const {data}=await sb.auth.getSession();if(data.session)await afterLogin();else setAuthView();}catch(e){console.error(e);}})();
 
