@@ -447,7 +447,7 @@ const $=id=>document.getElementById(id);
 let currentUser=null,currentProfile=null,currentConversation=null,activeChannel=null,adminChannel=null;
 let selectedConversation=null,selectedMemberId=null,selectedMemberName='';
 const pseudoEmail=name=>`${name.toLowerCase()}@members.moa.invalid`;
-async function showTab(tab){
+async function showTab(tab, fromHistory=false){
  if(['photos','points','support','admin'].includes(tab)&&!currentUser){
    toast('이 메뉴는 로그인 후 이용하실 수 있습니다.');
    tab='auth';
@@ -455,6 +455,13 @@ async function showTab(tab){
  if(tab==='admin'&&!isAdmin()){
    toast('관리자 계정만 이용할 수 있습니다.');
    tab='home';
+ }
+ // 메뉴 이동을 브라우저 방문 기록에 반영해 뒤로/앞으로 가기가 작동하도록 합니다.
+ if(!fromHistory){
+   const currentTab=document.querySelector('main .panel.active')?.id||'';
+   if(currentTab!==tab){
+     history.pushState({blackroseTab:tab},'',location.pathname+location.search+'#'+encodeURIComponent(tab));
+   }
  }
  const previous=document.querySelector('main .panel.active')?.id||'';
 
@@ -532,6 +539,18 @@ async function showTab(tab){
 }
 function goMemberFeature(tab){if(!currentUser){toast('먼저 로그인해 주세요.');showTab('auth');return;}showTab(tab);}
 document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
+// 최초 화면을 방문 기록에 등록하고, 브라우저 뒤로/앞으로 이동 시 해당 메뉴를 복원합니다.
+(function(){
+ const validTabs=['home','auth','support','photos','points','admin'];
+ const initial=(location.hash||'').slice(1);
+ const initialTab=validTabs.includes(decodeURIComponent(initial))?decodeURIComponent(initial):'home';
+ history.replaceState({blackroseTab:initialTab},'',location.pathname+location.search+'#'+initialTab);
+ window.addEventListener('popstate',event=>{
+   const tab=event.state?.blackroseTab;
+   if(validTabs.includes(tab))showTab(tab,true);
+   else showTab('home',true);
+ });
+})();
 $('headerSignup').onclick=()=>{if(currentUser)return;showTab('auth');$('loginPane').classList.add('hide');$('signupPane').classList.remove('hide');};
 function status(id,msg,ok=false){$(id).textContent=msg;$(id).className='status '+(ok?'good':'bad');}
 function isAdmin(){return currentUser?.app_metadata?.role==='support_admin';}
