@@ -965,9 +965,7 @@ async function loadAdminTopups(){
 $('refreshAdminTopups')?.addEventListener('click',()=>loadAdminTopups());
 async function deleteTopupRecord(id,rowStatus){
   const approved=rowStatus==='approved';
-  const warning=approved?'
-
-주의: 승인된 충전 기록만 삭제되며 이미 적립된 회원 포인트는 차감되지 않습니다.':'';
+  const warning=approved?'\n\n주의: 승인된 충전 기록만 삭제되며 이미 적립된 회원 포인트는 차감되지 않습니다.':'';
   if(!confirm('이 포인트 충전 기록을 삭제할까요? 삭제 후 복구할 수 없습니다.'+warning))return;
   status('adminTopupStatus','충전 기록 삭제 중입니다.');
   try{
