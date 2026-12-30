@@ -419,7 +419,7 @@ footer{text-align:center;border-top:1px solid #5b4628;padding:22px;color:#a99b83
  const dots=[...root.querySelectorAll('.hero-dots button')];
  const prev=root.querySelector('.hero-arrow.prev'), next=root.querySelector('.hero-arrow.next');
  let current=0,startX=0,timer;
- function show(i){current=(i+slides.length)%slides.length;slides.forEach((el,n)=>el.classList.toggle('active',n===current));dots.forEach((el,n)=>el.classList.toggle('active',n===current));}
+ function show(i){current=(i+slides.length)%slides.length;slides.forEach((el,n)=>el.classList.toggle('active',n===current));dots.forEach((el,n)=>el.classList.toggle('active',n===current));}window.resetHeroCarousel=()=>show(0);
  prev.addEventListener('click',()=>show(current-1)); next.addEventListener('click',()=>show(current+1));
  dots.forEach((b,i)=>b.addEventListener('click',()=>show(i)));
  root.addEventListener('touchstart',e=>{startX=e.changedTouches[0].clientX},{passive:true});
@@ -448,43 +448,65 @@ async function showTab(tab){
    tab='home';
  }
  const previous=document.querySelector('main .panel.active')?.id||'';
- // 화면 전환을 먼저 완료한 뒤, 다시 들어온 메뉴의 데이터를 새로 조회합니다.
+
+ // 메뉴를 전환할 때마다 해당 화면을 다시 활성화하고, 스크롤 위치를 처음으로 돌립니다.
  document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
  document.querySelectorAll('main .panel').forEach(p=>p.classList.toggle('active',p.id===tab));
  window.scrollTo({top:0,behavior:'auto'});
- const panel=document.getElementById(tab);if(panel)panel.scrollTop=0;
+ const panel=document.getElementById(tab);
+ if(panel){panel.scrollTop=0;}
 
- // 상담 화면을 벗어나면 작성 중이던 임시 문구는 남기지 않습니다.
+ // 상담 화면을 벗어나면 작성 중인 임시 문구를 비웁니다.
  if(previous==='support'&&tab!=='support'&&$('memberMessage'))$('memberMessage').value='';
  if(previous==='admin'&&tab!=='admin'&&$('adminMessage'))$('adminMessage').value='';
 
  try{
    if(tab==='home'){
-     if(currentUser&&!isAdmin()){await loadProfile();setAuthView();}
+     // 홈으로 돌아올 때 메인 프로필 목록과 회원 정보를 최신 상태로 다시 구성합니다.
+     if(typeof syncHomeProfiles==='function')syncHomeProfiles();
+     if(typeof window.resetHeroCarousel==='function')window.resetHeroCarousel();
+     if(currentUser&&!isAdmin()){
+       await loadProfile();
+       setAuthView();
+     }
    }else if(tab==='photos'){
-     // 프로필 카드는 정적 콘텐츠이므로 선택 지역과 스크롤만 초기화합니다.
+     // 프로필 라운지는 이전 지역 선택을 초기화하고 전체 목록을 다시 보여줍니다.
      document.querySelectorAll('[data-region-filter]').forEach(b=>b.classList.toggle('active',b.dataset.regionFilter==='전체'));
      document.querySelectorAll('.profile-card').forEach(card=>card.hidden=false);
      if($('profileEmpty'))$('profileEmpty').hidden=true;
+     if($('gallery'))$('gallery').scrollTop=0;
    }else if(tab==='points'&&currentUser){
-     await loadProfile();renderPointBalance();await loadTopupHistory();
+     // 포인트몰 재진입 시 잔액과 충전 신청 내역을 서버에서 다시 조회합니다.
+     if($('topupAmount'))$('topupAmount').value='';
+     if($('topupStatus'))$('topupStatus').textContent='';
+     await loadProfile();
+     renderPointBalance();
+     await loadTopupHistory();
    }else if(tab==='support'&&currentUser&&!isAdmin()){
-     if(!currentConversation)await openMemberConversation();
-     else{
-       // 화면이 활성화된後 DB에서 최신 메시지를 다시 가져옵니다.
-       await loadMemberMessages(true);
-       await updateMemberUnreadCount();
-     }
+     // 기존 상담방이 있더라도 매번 서버에서 상담방과 최신 메시지를 다시 확인합니다.
+     await openMemberConversation();
    }else if(tab==='admin'&&isAdmin()){
+     // 관리자 화면 재진입 시 충전 신청, 회원 상담 목록, 선택된 대화 내용을 모두 다시 조회합니다.
      subscribeAdminNotifications();
      await loadAdminTopups();
      await loadAdminConversations();
      if(selectedConversation)await loadAdminMessages();
+     else{
+       $('adminMessages').innerHTML='<div class="status">상담 회원을 선택해 주세요.</div>';
+       $('adminRoomTitle').textContent='상담 회원을 선택해 주세요.';
+       $('adminSend').disabled=true;
+       setAdminDeleteButtons(false);
+     }
+   }else if(tab==='auth'&&!currentUser){
+     // 로그인 화면으로 돌아오면 회원가입 화면이 열려 있던 상태를 로그인 화면으로 정리합니다.
+     if($('signupPane'))$('signupPane').classList.add('hide');
+     if($('loginPane'))$('loginPane').classList.remove('hide');
    }
  }catch(e){
    console.warn('메뉴 재진입 갱신 실패:',e);
    if(tab==='support')status('memberChatStatus','상담 내용을 새로 불러오지 못했습니다: '+e.message);
    if(tab==='admin')status('adminChatStatus','관리자 화면을 새로 불러오지 못했습니다: '+e.message);
+   if(tab==='points')status('topupStatus','포인트 정보를 새로 불러오지 못했습니다: '+e.message);
  }
 }
 function goMemberFeature(tab){if(!currentUser){toast('먼저 로그인해 주세요.');showTab('auth');return;}showTab(tab);}
@@ -864,9 +886,7 @@ async function reviewTopup(id,action){
     await loadAdminTopups();
   }catch(e){status('adminTopupStatus',`처리 실패: ${e.message}`);}
 }
-document.querySelector('[data-tab="points"]').addEventListener('click',()=>{
-  if(currentUser){renderPointBalance();loadTopupHistory();}
-});
+
 
 // BLACK ROSE home profile carousel: automatic card-by-card movement
 (()=>{
