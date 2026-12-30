@@ -257,6 +257,8 @@ footer{text-align:center;border-top:1px solid #5b4628;padding:22px;color:#a99b83
 @media(max-width:600px){.floating-chat-notice{right:15px;bottom:17px;width:52px;height:52px}}
 .person .unread-badge{float:right;margin-left:8px}
 
+
+.captcha-wrap{margin-top:14px}.captcha-line{display:flex;align-items:center;gap:10px;margin:6px 0 9px}.captcha-code{display:inline-flex;align-items:center;justify-content:center;min-width:150px;height:48px;padding:0 18px;border:1px dashed #b58a35;border-radius:9px;background:repeating-linear-gradient(135deg,#201a11,#201a11 7px,#17130e 7px,#17130e 14px);color:#f4d68a;font-size:22px;font-weight:800;letter-spacing:7px;text-decoration:line-through;text-shadow:1px 1px #6d4e1f;user-select:none}.captcha-refresh{padding:8px 12px;font-size:12px}
 </style>
 </head>
 <body>
@@ -335,15 +337,22 @@ footer{text-align:center;border-top:1px solid #5b4628;padding:22px;color:#a99b83
 </section>
 <section id="auth" class="panel">
   <div id="loginPane"><h2>로그인</h2><p class="sub">아이디와 비밀번호를 입력해 주세요.</p>
-    <label for="loginUsername">아이디</label><input id="loginUsername" autocomplete="username" placeholder="아이디">
-    <label for="loginPassword">비밀번호</label><input id="loginPassword" type="password" autocomplete="current-password" placeholder="비밀번호">
-    <div class="row" style="margin-top:13px"><button class="btn primary" id="loginBtn">로그인</button><button class="btn" id="showSignup">회원가입</button></div><p id="loginStatus" class="status"></p>
+    <form id="loginForm" autocomplete="on">
+      <label for="loginUsername">아이디</label><input id="loginUsername" name="username" autocomplete="username" placeholder="아이디">
+      <label for="loginPassword">비밀번호</label><input id="loginPassword" name="password" type="password" autocomplete="current-password" placeholder="비밀번호">
+      <div class="row" style="margin-top:13px"><button class="btn primary" id="loginBtn" type="submit">로그인</button><button class="btn" id="showSignup" type="button">회원가입</button></div>
+    </form><p id="loginStatus" class="status"></p>
   </div>
   <div id="signupPane" class="hide"><h2>회원가입</h2><p class="sub">아이디와 비밀번호로 가입합니다.</p>
-    <label for="signupUsername">아이디</label><input id="signupUsername" minlength="3" maxlength="24" placeholder="영문 소문자, 숫자, 밑줄 3~24자">
-    <label for="signupPassword">비밀번호</label><input id="signupPassword" type="password" minlength="8" placeholder="8자 이상">
-    <label for="signupPassword2">비밀번호 확인</label><input id="signupPassword2" type="password" placeholder="비밀번호 다시 입력">
-    <div class="row" style="margin-top:13px"><button class="btn primary" id="signupBtn">가입하기</button><button class="btn" id="showLogin">로그인으로</button></div><p id="signupStatus" class="status"></p>
+    <label for="signupUsername">아이디</label><input id="signupUsername" name="new-username" autocomplete="username" minlength="3" maxlength="24" placeholder="영문 소문자, 숫자, 밑줄 3~24자">
+    <label for="signupPassword">비밀번호</label><input id="signupPassword" name="new-password" type="password" autocomplete="new-password" minlength="8" placeholder="8자 이상">
+    <label for="signupPassword2">비밀번호 확인</label><input id="signupPassword2" type="password" autocomplete="new-password" placeholder="비밀번호 다시 입력">
+    <div class="captcha-wrap">
+      <label for="signupCaptchaInput">보안문자</label>
+      <div class="captcha-line"><span id="signupCaptchaCode" class="captcha-code" aria-label="보안문자"></span><button class="btn captcha-refresh" id="refreshCaptcha" type="button" aria-label="보안문자 새로고침">새로고침</button></div>
+      <input id="signupCaptchaInput" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="위에 보이는 문자 입력">
+    </div>
+    <div class="row" style="margin-top:13px"><button class="btn primary" id="signupBtn" type="button">가입하기</button><button class="btn" id="showLogin" type="button">로그인으로</button></div><p id="signupStatus" class="status"></p>
   </div>
   
 </section>
@@ -555,20 +564,32 @@ async function afterLogin(){
  setAuthView();
  if(isAdmin()){subscribeAdminNotifications();showTab('home');await loadAdminConversations();await loadAdminTopups();}else{renderPointBalance();showTab('home');await openMemberConversation();}
 }
+let signupCaptchaAnswer='';
+function refreshSignupCaptcha(){
+ const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+ signupCaptchaAnswer=Array.from({length:6},()=>chars[Math.floor(Math.random()*chars.length)]).join('');
+ $('signupCaptchaCode').textContent=signupCaptchaAnswer;
+ $('signupCaptchaInput').value='';
+}
+refreshSignupCaptcha();
+$('refreshCaptcha').onclick=refreshSignupCaptcha;
 $('signupBtn').onclick=async()=>{
  const name=$('signupUsername').value.trim().toLowerCase(),pw=$('signupPassword').value,pw2=$('signupPassword2').value;
+ const captcha=$('signupCaptchaInput').value.trim().toUpperCase();
+ if(!captcha || captcha!==signupCaptchaAnswer){status('signupStatus','보안문자를 정확하게 입력해 주세요.');refreshSignupCaptcha();return;}
  if(!/^[a-z0-9_]{3,24}$/.test(name)){status('signupStatus','아이디는 영문 소문자, 숫자, 밑줄 3~24자로 입력해 주세요.');return;}
  if(pw.length<8){status('signupStatus','비밀번호는 8자 이상이어야 합니다.');return;}if(pw!==pw2){status('signupStatus','비밀번호가 일치하지 않습니다.');return;}
  $('signupBtn').disabled=true;
  try{const {data,error}=await sb.auth.signUp({email:pseudoEmail(name),password:pw,options:{data:{username:name}}});if(error)throw error;
- if(data.user){alert('회원가입 요청이 완료되었습니다. 로그인해 주세요.');$('loginUsername').value=name;switchToLogin();status('loginStatus','가입 요청이 완료되었습니다. 설정에 따라 이메일 확인이 필요할 수 있습니다.',true);}
+ if(data.user){refreshSignupCaptcha();alert('회원가입 요청이 완료되었습니다. 로그인해 주세요.');$('loginUsername').value=name;switchToLogin();status('loginStatus','가입 요청이 완료되었습니다. 설정에 따라 이메일 확인이 필요할 수 있습니다.',true);}
  }catch(e){status('signupStatus',e.message);}finally{$('signupBtn').disabled=false;}
 };
-$('loginBtn').onclick=async()=>{
+$('loginForm').addEventListener('submit',async(e)=>{
+ e.preventDefault();
  const name=$('loginUsername').value.trim(),pw=$('loginPassword').value;if(!name||!pw){status('loginStatus','아이디와 비밀번호를 입력해 주세요.');return;}
  $('loginBtn').disabled=true;try{const email=name.includes('@')?name:pseudoEmail(name.toLowerCase());const {error}=await sb.auth.signInWithPassword({email,password:pw});if(error)throw error;await afterLogin();}
  catch(e){status('loginStatus','로그인에 실패했습니다: '+e.message);}finally{$('loginBtn').disabled=false;}
-};
+});
 $('logoutBtn').onclick=async()=>{if(activeChannel)await sb.removeChannel(activeChannel);if(adminChannel)await sb.removeChannel(adminChannel);activeChannel=null;adminChannel=null;await sb.auth.signOut();currentUser=null;currentProfile=null;currentConversation=null;selectedConversation=null;setMemberUnreadBadge(0);setFloatingChatBadge(0);setAuthView();showTab('home');};
 async function openMemberConversation(){
  const {data,error}=await sb.from('support_conversations').select('id,subject,status').eq('member_id',currentUser.id).maybeSingle();
