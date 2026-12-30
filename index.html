@@ -438,7 +438,7 @@ const $=id=>document.getElementById(id);
 let currentUser=null,currentProfile=null,currentConversation=null,activeChannel=null,adminChannel=null;
 let selectedConversation=null,selectedMemberId=null,selectedMemberName='';
 const pseudoEmail=name=>`${name.toLowerCase()}@members.moa.invalid`;
-function showTab(tab){
+async function showTab(tab){
  if(['photos','points','support','admin'].includes(tab)&&!currentUser){
    toast('이 메뉴는 로그인 후 이용하실 수 있습니다.');
    tab='auth';
@@ -447,17 +447,37 @@ function showTab(tab){
    toast('관리자 계정만 이용할 수 있습니다.');
    tab='home';
  }
+ const previousTab=document.querySelector('main .panel.active')?.id||'';
  document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
  document.querySelectorAll('main .panel').forEach(p=>p.classList.toggle('active',p.id===tab));
- if(tab==='support' && currentUser && !isAdmin() && currentConversation){
-   loadMemberMessages(true).catch(e=>status('memberChatStatus','상담 내용을 불러오지 못했습니다: '+e.message));
- }
- if(tab==='admin' && isAdmin()){
-   subscribeAdminNotifications();
-   loadAdminTopups();
-   loadAdminConversations().then(()=>{
-     if(selectedConversation)return loadAdminMessages();
-   }).catch(e=>console.warn('관리자 상담 목록 갱신 실패:',e));
+ // 메뉴 재진입 시 이전 화면의 스크롤 위치를 이어받지 않고 해당 메뉴 상단부터 보여줍니다.
+ const panel=document.getElementById(tab);
+ if(panel)panel.scrollTop=0;
+ window.scrollTo({top:0,behavior:'auto'});
+
+ try{
+   if(tab==='home'){
+     // 홈 재진입 시 회원 정보와 포인트 표시를 최신 상태로 갱신합니다.
+     if(currentUser&&!isAdmin()){await loadProfile();setAuthView();}
+   }else if(tab==='photos'){
+     // 프로필은 현재 정적 카드이므로 기존 카드를 유지하고 화면 위치만 초기화합니다.
+     const cards=document.querySelector('#photos .profiles-grid');
+     if(cards)cards.scrollTop=0;
+   }else if(tab==='points'&&currentUser){
+     await loadProfile();renderPointBalance();await loadTopupHistory();
+   }else if(tab==='support'&&currentUser&&!isAdmin()&&currentConversation){
+     // 상담창을 실제로 열었을 때만 읽음 처리합니다.
+     await loadMemberMessages(true);
+   }else if(tab==='admin'&&isAdmin()){
+     subscribeAdminNotifications();
+     await loadAdminTopups();
+     await loadAdminConversations();
+     if(selectedConversation)await loadAdminMessages();
+   }
+ }catch(e){
+   console.warn('메뉴 재진입 갱신 실패:',e);
+   if(tab==='support')status('memberChatStatus','상담 내용을 불러오지 못했습니다: '+e.message);
+   if(tab==='admin')status('adminChatStatus','관리자 화면을 갱신하지 못했습니다: '+e.message);
  }
 }
 function goMemberFeature(tab){if(!currentUser){toast('먼저 로그인해 주세요.');showTab('auth');return;}showTab(tab);}
@@ -492,7 +512,7 @@ async function afterLogin(){
  const {data,error}=await sb.auth.getUser();if(error)throw error;currentUser=data.user;if(!currentUser)return;
  if(isAdmin())currentProfile={username:'관리자'};else await loadProfile();
  setAuthView();
- if(isAdmin()){subscribeAdminNotifications();showTab('home');await loadAdminConversations();await loadAdminTopups();}else{renderPointBalance();showTab('home');await openMemberConversation();}
+ if(isAdmin()){subscribeAdminNotifications();showTab('home');await loadAdminConversations();await loadAdminTopups();}else{renderPointBalance();showTab('home');await openMemberConversation();await loadTopupHistory();}
 }
 $('signupBtn').onclick=async()=>{
  const name=$('signupUsername').value.trim().toLowerCase(),pw=$('signupPassword').value,pw2=$('signupPassword2').value;
