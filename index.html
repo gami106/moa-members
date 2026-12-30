@@ -245,12 +245,54 @@ footer{text-align:center;border-top:1px solid #5b4628;padding:22px;color:#a99b83
 </section>
 
 <section id="points" class="panel">
-  <h2>포인트</h2><p class="sub">포인트 잔액과 내역을 확인하는 데모 화면입니다.</p>
-  <div class="card"><div>현재 포인트</div><div class="balance"><span id="balance">1,000</span> P</div>
-  <div class="row"><button class="btn primary" id="demoAdd">데모 적립 +100</button><button class="btn" id="demoUse">데모 사용 -100</button></div>
-  <p class="status" id="pointStatus">실제 결제나 금전 충전은 연결되어 있지 않습니다.</p></div>
-  <div class="card"><b style="color:var(--gold)">포인트 내역</b><div id="pointHistory" class="status">초기 데모 포인트 1,000P</div></div>
-  <div class="notice">가상 포인트이며 현금 가치가 없고 출금·환전할 수 없습니다.</div>
+  <h2>포인트 충전</h2>
+  <p class="sub">충전 신청 후 관리자 확인을 거쳐 포인트가 적립됩니다.</p>
+
+  <div class="card">
+    <div>현재 보유 포인트</div>
+    <div class="balance">
+      <span id="balance">1,000</span> P
+    </div>
+  </div>
+
+  <div class="card">
+    <b style="color:var(--gold)">충전 신청</b>
+
+    <label for="topupAmount">충전 신청 금액</label>
+    <select id="topupAmount">
+      <option value="">금액을 선택하세요</option>
+      <option value="10000">10,000원</option>
+      <option value="30000">30,000원</option>
+      <option value="50000">50,000원</option>
+      <option value="100000">100,000원</option>
+    </select>
+
+    <p class="status">
+      현재 테스트 화면입니다.
+      실제 입금이나 포인트 적립은 진행되지 않습니다.
+    </p>
+
+    <button class="btn primary" id="requestTopup" disabled>
+      충전 신청 기능 준비 중
+    </button>
+  </div>
+
+  <div class="card">
+    <b style="color:var(--gold)">충전 신청 내역</b>
+    <div class="status">아직 신청 내역이 없습니다.</div>
+  </div>
+
+  <div class="card">
+    <b style="color:var(--gold)">포인트 적립 내역</b>
+    <div id="pointHistory" class="status">
+      초기 데모 포인트 1,000P
+    </div>
+  </div>
+
+  <div style="display:none">
+    <button id="demoAdd"></button>
+    <button id="demoUse"></button>
+  </div>
 </section>
 
 <section id="admin" class="panel">
