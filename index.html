@@ -483,10 +483,14 @@ async function showTab(tab){
      renderPointBalance();
      await loadTopupHistory();
    }else if(tab==='support'&&currentUser&&!isAdmin()){
-     // 기존 상담방이 있더라도 매번 서버에서 상담방과 최신 메시지를 다시 확인합니다.
+     // 이전 방문 때 남아 있던 전송/삭제 완료 문구를 지우고 최신 상담을 다시 불러옵니다.
+     status('memberChatStatus','');
+     $('memberMessages').innerHTML='<div class="status">상담 내용을 불러오는 중입니다.</div>';
      await openMemberConversation();
    }else if(tab==='admin'&&isAdmin()){
-     // 관리자 메뉴 재진입 시 목록과 대화를 다시 읽고, 삭제된 상담방의 선택 상태를 비웁니다.
+     // 이전 방문 때 남아 있던 전송/삭제 완료 문구를 지우고 최신 상담을 다시 불러옵니다.
+     status('adminChatStatus','');
+     $('adminMessages').innerHTML='<div class="status">상담 내용을 불러오는 중입니다.</div>';
      subscribeAdminNotifications();
      await loadAdminTopups();
      await loadAdminConversations();
@@ -580,6 +584,7 @@ async function openMemberConversation(){
    if(activeChannel){await sb.removeChannel(activeChannel);activeChannel=null;}
    $('memberMessages').innerHTML='<div class="status">첫 메시지를 보내면 상담이 시작됩니다.</div>';
    $('memberRoomTitle').textContent='고객센터 상담';
+   status('memberChatStatus','');
    setMemberUnreadBadge(0);setFloatingChatBadge(0);
  }
 }
@@ -776,7 +781,7 @@ async function deleteSelectedConversationMessages(){
    const {error}=await sb.from('support_messages').delete().eq('conversation_id',selectedConversation.id);
    if(error)throw error;
    $('adminMessages').innerHTML='<div class="status">대화 내용이 삭제되었습니다.</div>';
-   status('adminChatStatus','대화 메시지를 삭제했습니다.',true);
+   status('adminChatStatus','');
    await loadAdminConversations();
  }catch(e){status('adminChatStatus','메시지 삭제 실패: '+e.message);}
 }
@@ -794,7 +799,7 @@ async function deleteSelectedConversationRoom(){
    $('adminMessages').innerHTML='<div class="status">상담방이 삭제되었습니다.</div>';
    $('adminSend').disabled=true;$('adminMessage').value='';
    setAdminDeleteButtons(false);
-   status('adminChatStatus','상담방과 대화 기록을 삭제했습니다.',true);
+   status('adminChatStatus','');
    await loadAdminConversations();
  }catch(e){status('adminChatStatus','상담방 삭제 실패: '+e.message+' (데이터베이스 삭제 권한 또는 연결 제약을 확인해 주세요.)');}
 }
