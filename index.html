@@ -23,7 +23,7 @@ input,textarea{width:100%;padding:11px;border:1px solid var(--line);border-radiu
 textarea{min-height:75px;resize:vertical}input:focus,textarea:focus{outline:none;border-color:var(--gold);box-shadow:0 0 8px #e8c46d33}
 .row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.status{font-size:12px;color:var(--muted);margin-top:9px}.good{color:#86c99b}.bad{color:#e59b91}.hide{display:none!important}
 .messages{height:300px;overflow:auto;padding:10px;border:1px solid var(--line);border-radius:10px;background:#101010}
-.msg{max-width:84%;padding:10px 13px;margin:8px 0;border:1px solid var(--line);border-radius:12px;background:#252525;overflow-wrap:anywhere;white-space:pre-wrap}.msg.mine{margin-left:auto;background:#3a2d17}.msg small{display:block;color:var(--gold);font-size:10px;margin-bottom:3px}
+.msg{position:relative;display:flex;flex-direction:column;align-self:flex-start;width:fit-content;max-width:min(78%,520px);padding:10px 13px;margin:7px 0;border:1px solid #3b3328;border-radius:4px 16px 16px 16px;background:#29251f;color:#f7f0e5;overflow-wrap:anywhere;white-space:pre-wrap;box-shadow:0 2px 6px #0003}.msg.mine{align-self:flex-end;margin-left:auto;background:linear-gradient(135deg,#e9c36f,#c9953d);border-color:#d9ad5a;border-radius:16px 4px 16px 16px;color:#21180d}.msg small{display:block;color:#cbb68d;font-size:10px;margin-bottom:4px}.msg.mine small{color:#59421d}.msg .message-meta{display:flex;justify-content:flex-end;align-items:center;gap:6px;margin-top:5px;font-size:10px;color:#cbb68d}.msg.mine .message-meta{color:#59421d}.messages{display:flex;flex-direction:column;gap:2px;height:380px;overflow:auto;padding:14px;border:1px solid var(--line);border-radius:14px;background:radial-gradient(ellipse at top,#211b14,#100f0d 72%)}
 .composer{display:flex;gap:8px;margin-top:9px}.composer textarea{min-height:48px}
 .chat-layout{display:grid;grid-template-columns:230px 1fr;gap:12px}.person{display:block;width:100%;text-align:left;padding:10px;margin:7px 0;background:#151515;color:var(--text);border:1px solid var(--line);border-radius:8px;cursor:pointer}
 .gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.photo{border:1px solid var(--line);padding:8px;border-radius:9px;min-width:0}.photo img{width:100%;height:170px;object-fit:cover;border-radius:6px}.photo p{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
@@ -438,6 +438,9 @@ function showTab(tab){
  }
  document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
  document.querySelectorAll('main .panel').forEach(p=>p.classList.toggle('active',p.id===tab));
+ if(tab==='support' && currentUser && !isAdmin() && currentConversation){
+   loadMemberMessages(true).catch(e=>status('memberChatStatus','상담 내용을 불러오지 못했습니다: '+e.message));
+ }
  if(tab==='admin' && isAdmin()){
    subscribeAdminNotifications();
    loadAdminTopups();
@@ -494,14 +497,14 @@ $('loginBtn').onclick=async()=>{
 $('logoutBtn').onclick=async()=>{if(activeChannel)await sb.removeChannel(activeChannel);if(adminChannel)await sb.removeChannel(adminChannel);activeChannel=null;adminChannel=null;await sb.auth.signOut();currentUser=null;currentProfile=null;currentConversation=null;selectedConversation=null;setAuthView();showTab('home');};
 async function openMemberConversation(){
  const {data,error}=await sb.from('support_conversations').select('id,subject,status').eq('member_id',currentUser.id).maybeSingle();if(error)throw error;
- if(data){currentConversation=data;await loadMemberMessages();subscribeMember();}
+ if(data){currentConversation=data;await loadMemberMessages(false);subscribeMember();}
  else $('memberMessages').innerHTML='<div class="status">첫 메시지를 보내면 상담이 시작됩니다.</div>';
 }
-async function loadMemberMessages(){
+async function loadMemberMessages(markAsRead=false){
  if(!currentConversation)return;
  const {data,error}=await sb.from('support_messages').select('id,sender_id,body,created_at').eq('conversation_id',currentConversation.id).order('created_at');
  if(error)throw error;
- await markIncomingMessagesRead(data||[]);
+ if(markAsRead && document.visibilityState==='visible' && $('support').classList.contains('active')) await markIncomingMessagesRead(data||[]);
  const receipts=await loadMessageReadReceipts(data||[]);
  renderMessages('memberMessages',data,currentUser.id,receipts);
 }
@@ -531,13 +534,16 @@ function renderMessages(target,rows,myId,receipts={}){
   const who=document.createElement('small');
   who.textContent=mine?(isAdmin()?'관리자':currentProfile?.username||'회원'):(isAdmin()?selectedMemberName:'고객센터');
   const body=document.createElement('div');body.textContent=m.body;el.append(who,body);
+  const meta=document.createElement('div');meta.className='message-meta';
+  const time=document.createElement('time');time.textContent=new Date(m.created_at).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'});meta.append(time);
   if(mine){
    const readState=document.createElement('span');readState.className='read-state';
    const readByOther=(receipts[m.id]||[]).some(readerId=>readerId!==myId);
    readState.textContent=readByOther?'':'1';
    readState.setAttribute('aria-label',readByOther?'읽음':'읽지 않음');
-   el.append(readState);
+   meta.prepend(readState);
   }
+  el.append(meta);
   box.append(el);
  }
  box.scrollTop=box.scrollHeight;
@@ -548,7 +554,7 @@ function subscribeMember(){
  activeChannel=sb.channel('member-chat-'+currentConversation.id)
   .on('postgres_changes',{event:'INSERT',schema:'public',table:'support_messages',filter:'conversation_id=eq.'+currentConversation.id},payload=>{
    const msg=payload.new;if(msg&&msg.sender_id!==currentUser.id)toast('고객센터에서 새 메시지가 도착했습니다.');
-   loadMemberMessages().catch(e=>console.error('상담 메시지 갱신 실패:',e));
+   loadMemberMessages($('support').classList.contains('active') && document.visibilityState==='visible').catch(e=>console.error('상담 메시지 갱신 실패:',e));
   })
   .on('postgres_changes',{event:'INSERT',schema:'public',table:'support_message_reads'},payload=>{
    if(payload.new?.reader_id!==currentUser?.id)loadMemberMessages().catch(e=>console.error('읽음 표시 갱신 실패:',e));
