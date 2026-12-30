@@ -327,7 +327,7 @@ async function afterLogin(){
  const {data,error}=await sb.auth.getUser();if(error)throw error;currentUser=data.user;if(!currentUser)return;
  if(isAdmin())currentProfile={username:'관리자'};else await loadProfile();
  setAuthView();
- if(isAdmin()){showTab('admin');await loadAdminConversations();await loadAdminTopups();}else{renderPointBalance();showTab('home');await openMemberConversation();}
+ if(isAdmin()){showTab('home');await loadAdminConversations();await loadAdminTopups();}else{renderPointBalance();showTab('home');await openMemberConversation();}
 }
 $('signupBtn').onclick=async()=>{
  const name=$('signupUsername').value.trim().toLowerCase(),pw=$('signupPassword').value,pw2=$('signupPassword2').value;
