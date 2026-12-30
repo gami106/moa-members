@@ -404,7 +404,7 @@ footer{text-align:center;border-top:1px solid #5b4628;padding:22px;color:#a99b83
   </div>
   <h2>관리자 상담</h2><p class="sub">회원별 상담방을 선택해 답변합니다.</p>
   <div class="chat-layout"><div class="list"><b>회원 상담 목록</b><div id="conversationList" class="status">상담 목록을 불러오는 중입니다.</div></div>
-  <div class="chat"><b id="adminRoomTitle">상담 회원을 선택해 주세요.</b><div id="adminMessages" class="messages"><div class="status">선택된 상담이 없습니다.</div></div>
+  <div class="chat"><div class="row" style="justify-content:space-between;align-items:center"><b id="adminRoomTitle">상담 회원을 선택해 주세요.</b><div class="row"><button type="button" class="btn" id="deleteConversationMessages" disabled>대화 내용만 삭제</button><button type="button" class="btn" id="deleteConversationRoom" disabled>상담방 삭제</button></div></div><div id="adminMessages" class="messages"><div class="status">선택된 상담이 없습니다.</div></div>
   <div class="composer"><textarea id="adminMessage" placeholder="답변을 입력하세요."></textarea><button class="btn primary" id="adminSend" disabled>보내기</button></div><p id="adminChatStatus" class="status"></p></div></div>
 </section>
 </main>
@@ -680,10 +680,46 @@ function subscribeAdminNotifications(){
   .subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.error('전체 상담 알림 구독 실패:',status);});
 }
 async function selectAdminConversation(c,name){
- selectedConversation=c;selectedMemberId=c.member_id;selectedMemberName=name;$('adminRoomTitle').textContent=name+'님과의 상담';$('adminSend').disabled=false;await loadAdminMessages();
+ selectedConversation=c;selectedMemberId=c.member_id;selectedMemberName=name;$('adminRoomTitle').textContent=name+'님과의 상담';$('adminSend').disabled=false;setAdminDeleteButtons(true);await loadAdminMessages();
  // 알림 구독은 방을 클릭할 때마다 바꾸지 않고 전체 상담방을 계속 감시합니다.
  subscribeAdminNotifications();
 }
+function setAdminDeleteButtons(enabled){
+ $('deleteConversationMessages').disabled=!enabled;
+ $('deleteConversationRoom').disabled=!enabled;
+}
+async function deleteSelectedConversationMessages(){
+ if(!isAdmin()||!selectedConversation)return;
+ if(!confirm('이 상담방의 대화 메시지를 모두 삭제할까요? 상담방 자체는 유지됩니다.'))return;
+ try{
+   const {error}=await sb.from('support_messages').delete().eq('conversation_id',selectedConversation.id);
+   if(error)throw error;
+   $('adminMessages').innerHTML='<div class="status">대화 내용이 삭제되었습니다.</div>';
+   status('adminChatStatus','대화 메시지를 삭제했습니다.',true);
+   await loadAdminConversations();
+ }catch(e){status('adminChatStatus','메시지 삭제 실패: '+e.message);}
+}
+async function deleteSelectedConversationRoom(){
+ if(!isAdmin()||!selectedConversation)return;
+ if(!confirm('상담방과 그 안의 모든 대화 메시지를 삭제할까요? 이 작업은 되돌릴 수 없습니다.'))return;
+ const conversationId=selectedConversation.id;
+ try{
+   const {error:messageError}=await sb.from('support_messages').delete().eq('conversation_id',conversationId);
+   if(messageError)throw messageError;
+   const {error:conversationError}=await sb.from('support_conversations').delete().eq('id',conversationId);
+   if(conversationError)throw conversationError;
+   selectedConversation=null;selectedMemberId=null;selectedMemberName=null;
+   $('adminRoomTitle').textContent='상담 회원을 선택해 주세요.';
+   $('adminMessages').innerHTML='<div class="status">상담방이 삭제되었습니다.</div>';
+   $('adminSend').disabled=true;$('adminMessage').value='';
+   setAdminDeleteButtons(false);
+   status('adminChatStatus','상담방과 대화 기록을 삭제했습니다.',true);
+   await loadAdminConversations();
+ }catch(e){status('adminChatStatus','상담방 삭제 실패: '+e.message+' (데이터베이스 삭제 권한 또는 연결 제약을 확인해 주세요.)');}
+}
+$('deleteConversationMessages').addEventListener('click',deleteSelectedConversationMessages);
+$('deleteConversationRoom').addEventListener('click',deleteSelectedConversationRoom);
+
 async function loadAdminMessages(){
  if(!selectedConversation)return;
  const {data,error}=await sb.from('support_messages').select('id,sender_id,body,created_at').eq('conversation_id',selectedConversation.id).order('created_at');
