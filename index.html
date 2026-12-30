@@ -193,6 +193,7 @@ footer{text-align:center;border-top:1px solid #5b4628;padding:22px;color:#a99b83
     <button data-tab="home" class="active"><span class="nav-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5M5.5 9.5V21h13V9.5M9 21v-7h6v7"/></svg></span> 홈</button>
     <button data-tab="photos" class="member-only" ><span class="nav-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></span> 프로필 라운지</button>
     <button data-tab="points" class="member-only" ><span class="nav-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v5c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 10v5c0 1.7 3.6 3 8 3s8-1.3 8-3v-5M4 15v4c0 1.7 3.6 3 8 3s8-1.3 8-3v-4"/></svg></span> 포인트몰</button>
+    <button data-tab="admin" class="admin-only hide"><span class="nav-ico">♛</span> 관리자</button>
     <button data-tab="support" class="member-only" ><span class="nav-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13v-2a8 8 0 0 1 16 0v2M4 13H2v4h4v-4H4Zm16 0h2v4h-4v-4h2ZM18 19c-1 1.5-3 2-6 2"/></svg></span> 고객센터</button>
   </nav>
   <div class="header-actions">
@@ -316,7 +317,7 @@ footer{text-align:center;border-top:1px solid #5b4628;padding:22px;color:#a99b83
   </div>
 </section>
 
-<section id="admin" class="panel">
+<section id="admin" class="panel admin-only hide">
   <h2>관리자 상담</h2><p class="sub">회원별 상담방을 선택해 답변합니다.</p>
   <div class="chat-layout"><div class="list"><b>회원 상담 목록</b><div id="conversationList" class="status">상담 목록을 불러오는 중입니다.</div></div>
   <div class="chat"><b id="adminRoomTitle">상담 회원을 선택해 주세요.</b><div id="adminMessages" class="messages"><div class="status">선택된 상담이 없습니다.</div></div>
@@ -354,9 +355,13 @@ let currentUser=null,currentProfile=null,currentConversation=null,activeChannel=
 let selectedConversation=null,selectedMemberId=null,selectedMemberName='';
 const pseudoEmail=name=>`${name.toLowerCase()}@members.moa.invalid`;
 function showTab(tab){
- if(['photos','points','support'].includes(tab)&&!currentUser){
+ if(['photos','points','support','admin'].includes(tab)&&!currentUser){
    toast('이 메뉴는 로그인 후 이용하실 수 있습니다.');
    tab='auth';
+ }
+ if(tab==='admin'&&!isAdmin()){
+   toast('관리자 계정만 이용할 수 있습니다.');
+   tab='home';
  }
  document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
  document.querySelectorAll('main .panel').forEach(p=>p.classList.toggle('active',p.id===tab));
@@ -377,6 +382,7 @@ function setAuthView(){
    identity.append(points);
  }
  $('logoutBtn').classList.toggle('hide',!logged);
+ document.querySelectorAll('.admin-only').forEach(x=>x.classList.toggle('hide',!logged||!isAdmin()));
  $('authNav').classList.toggle('hide',logged);
  $('headerSignup').classList.toggle('hide',logged);
  $('showSignup').classList.toggle('hide',logged);
