@@ -450,7 +450,9 @@ function showTab(tab){
  if(tab==='admin' && isAdmin()){
    subscribeAdminNotifications();
    loadAdminTopups();
-   loadAdminConversations();
+   loadAdminConversations().then(()=>{
+     if(selectedConversation)return loadAdminMessages();
+   }).catch(e=>console.warn('관리자 상담 목록 갱신 실패:',e));
  }
 }
 function goMemberFeature(tab){if(!currentUser){toast('먼저 로그인해 주세요.');showTab('auth');return;}showTab(tab);}
@@ -500,7 +502,7 @@ $('loginBtn').onclick=async()=>{
  $('loginBtn').disabled=true;try{const email=name.includes('@')?name:pseudoEmail(name.toLowerCase());const {error}=await sb.auth.signInWithPassword({email,password:pw});if(error)throw error;await afterLogin();}
  catch(e){status('loginStatus','로그인에 실패했습니다: '+e.message);}finally{$('loginBtn').disabled=false;}
 };
-$('logoutBtn').onclick=async()=>{if(activeChannel)await sb.removeChannel(activeChannel);if(adminChannel)await sb.removeChannel(adminChannel);activeChannel=null;adminChannel=null;await sb.auth.signOut();currentUser=null;currentProfile=null;currentConversation=null;selectedConversation=null;setAuthView();showTab('home');};
+$('logoutBtn').onclick=async()=>{if(activeChannel)await sb.removeChannel(activeChannel);if(adminChannel)await sb.removeChannel(adminChannel);activeChannel=null;adminChannel=null;await sb.auth.signOut();currentUser=null;currentProfile=null;currentConversation=null;selectedConversation=null;setMemberUnreadBadge(0);setAuthView();showTab('home');};
 async function openMemberConversation(){
  const {data,error}=await sb.from('support_conversations').select('id,subject,status').eq('member_id',currentUser.id).maybeSingle();if(error)throw error;
  if(data){currentConversation=data;await loadMemberMessages(false);subscribeMember();await updateMemberUnreadCount();}
@@ -587,10 +589,10 @@ async function unreadCountForConversation(conversationId,memberId){
  return rows.filter(x=>!readSet.has(x.id)).length;
 }
 function isMemberChatActuallyOpen(){
- return !!currentUser&&!isAdmin()&&document.visibilityState==='visible'&&$('support')?.classList.contains('active');
+ return !!currentUser&&!isAdmin()&&document.visibilityState==='visible'&&document.hasFocus()&&$('support')?.classList.contains('active');
 }
 function isAdminChatActuallyOpen(){
- return !!currentUser&&isAdmin()&&document.visibilityState==='visible'&&$('admin')?.classList.contains('active')&&!!selectedConversation;
+ return !!currentUser&&isAdmin()&&document.visibilityState==='visible'&&document.hasFocus()&&$('admin')?.classList.contains('active')&&!!selectedConversation;
 }
 function subscribeMember(){
  if(activeChannel)sb.removeChannel(activeChannel);
@@ -614,7 +616,12 @@ async function loadAdminConversations(){
  const ids=[...new Set((data||[]).map(x=>x.member_id))];let profiles=[];
  if(ids.length){const r=await sb.from('profiles').select('id,username').in('id',ids);if(r.error)throw r.error;profiles=r.data||[];}
  const map=Object.fromEntries(profiles.map(p=>[p.id,p.username]));const box=$('conversationList');box.innerHTML='';
- if(!data?.length){box.textContent='아직 상담 요청이 없습니다.';return;}
+ if(!data?.length){
+   box.textContent='아직 상담 요청이 없습니다.';
+   const heading=box.parentElement?.querySelector('b');
+   if(heading)ensureUnreadBadge(heading,'');
+   return;
+ }
  let totalUnread=0;
  for(const c of data){
    const unread=await unreadCountForConversation(c.id,c.member_id);totalUnread+=unread;
@@ -646,7 +653,10 @@ function subscribeAdminNotifications(){
     if(selectedConversation?.id===msg.conversation_id)await loadAdminMessages();
   })
   .on('postgres_changes',{event:'INSERT',schema:'public',table:'support_message_reads'},async payload=>{
-    if(payload.new?.reader_id!==currentUser?.id && selectedConversation)await loadAdminMessages();
+    if(payload.new?.reader_id!==currentUser?.id){
+      if(selectedConversation)await loadAdminMessages();
+      else await loadAdminConversations();
+    }
   })
   .subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.error('전체 상담 알림 구독 실패:',status);});
 }
@@ -821,6 +831,18 @@ if(profileGallery){
   new MutationObserver(()=>syncHomeProfiles()).observe(profileGallery,{childList:true,subtree:true,attributes:true,attributeFilter:['src','data-region']});
 }
 
+
+
+window.addEventListener('focus',()=>{
+ if(!currentUser)return;
+ if(isAdmin()){
+   if(isAdminChatActuallyOpen())loadAdminMessages().catch(e=>console.warn('관리자 읽음 상태 갱신 실패:',e));
+   else if($('admin')?.classList.contains('active'))loadAdminConversations().catch(e=>console.warn('관리자 상담 목록 갱신 실패:',e));
+ }else{
+   updateMemberUnreadCount().catch(e=>console.warn('회원 안 읽은 메시지 수 갱신 실패:',e));
+   if(isMemberChatActuallyOpen())loadMemberMessages(true).catch(e=>console.warn('회원 읽음 상태 갱신 실패:',e));
+ }
+});
 
 document.addEventListener('visibilitychange',()=>{
  if(document.visibilityState!=='visible'||!currentUser)return;
