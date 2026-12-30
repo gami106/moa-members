@@ -629,27 +629,39 @@ $('memberSend').onclick=async()=>{
  }catch(e){status('memberChatStatus','전송 실패: '+e.message);}
 };
 async function loadAdminConversations(){
- const {data,error}=await sb.from('support_conversations').select('id,member_id,status,created_at').order('created_at',{ascending:false});if(error)throw error;
+ const {data,error}=await sb.from('support_conversations').select('id,member_id,status,created_at').order('created_at',{ascending:false});
+ if(error)throw error;
  const ids=[...new Set((data||[]).map(x=>x.member_id))];let profiles=[];
  if(ids.length){const r=await sb.from('profiles').select('id,username').in('id',ids);if(r.error)throw r.error;profiles=r.data||[];}
- const map=Object.fromEntries(profiles.map(p=>[p.id,p.username]));const box=$('conversationList');box.innerHTML='';
+ const map=Object.fromEntries(profiles.map(p=>[p.id,p.username]));
+ const box=$('conversationList');
+ const existing=new Map([...box.querySelectorAll('button[data-conversation-id]')].map(b=>[b.dataset.conversationId,b]));
+ const keep=new Set();let totalUnread=0;
  if(!data?.length){
+   box.replaceChildren();
    box.textContent='아직 상담 요청이 없습니다.';
-   const heading=box.parentElement?.querySelector('b');
-   if(heading)ensureUnreadBadge(heading,'');
-   setFloatingChatBadge(0);
-   return;
+   const heading=box.parentElement?.querySelector('b');if(heading)ensureUnreadBadge(heading,'');
+   setFloatingChatBadge(0);return;
  }
- let totalUnread=0;
  for(const c of data){
+   const id=String(c.id);keep.add(id);
    const unread=await unreadCountForConversation(c.id,c.member_id);totalUnread+=unread;
-   const b=document.createElement('button');b.className='person';b.type='button';
-   const name=document.createElement('span');name.textContent=(map[c.member_id]||'회원')+' · '+c.status;b.append(name);
-   if(unread){const badge=document.createElement('span');badge.className='unread-badge';badge.textContent=unread+' 새 메시지';b.append(badge);}
-   b.onclick=()=>selectAdminConversation(c,map[c.member_id]||'회원');box.append(b);
+   let b=existing.get(id);
+   if(!b){
+     b=document.createElement('button');b.className='person';b.type='button';b.dataset.conversationId=id;
+     const name=document.createElement('span');name.className='conversation-name';b.append(name);
+     const badge=document.createElement('span');badge.className='unread-badge';b.append(badge);
+     b.addEventListener('click',()=>selectAdminConversation(c,map[c.member_id]||'회원'));
+     box.append(b);
+   }
+   b.querySelector('.conversation-name').textContent=(map[c.member_id]||'회원')+' · '+c.status;
+   const badge=b.querySelector('.unread-badge');badge.textContent=unread?unread+' 새 메시지':'';badge.hidden=!unread;
+   // 클릭 핸들러가 오래된 행 데이터를 참조하지 않도록 현재 상담 정보를 갱신합니다.
+   b.onclick=()=>selectAdminConversation(c,map[c.member_id]||'회원');
+   box.append(b); // 기존 노드는 재사용하므로 화면이 깜빡이지 않습니다.
  }
- const heading=box.parentElement?.querySelector('b');
- if(heading)ensureUnreadBadge(heading,totalUnread?String(totalUnread):'');
+ for(const [id,node] of existing){if(!keep.has(id))node.remove();}
+ const heading=box.parentElement?.querySelector('b');if(heading)ensureUnreadBadge(heading,totalUnread?String(totalUnread):'');
  setFloatingChatBadge(totalUnread);
 }
 // 관리자는 선택한 상담방 하나가 아니라 모든 회원의 메시지를 한 번에 구독합니다.
@@ -727,7 +739,6 @@ async function loadAdminMessages(){
  if(isAdminChatActuallyOpen())await markIncomingMessagesRead(data||[]);
  const receipts=await loadMessageReadReceipts(data||[]);
  renderMessages('adminMessages',data,currentUser.id,receipts);
- await loadAdminConversations();
 }
 $('adminSend').onclick=async()=>{const body=$('adminMessage').value.trim();if(!body||!selectedConversation)return;try{const {error}=await sb.from('support_messages').insert({conversation_id:selectedConversation.id,sender_id:currentUser.id,body});if(error)throw error;$('adminMessage').value='';await loadAdminMessages();status('adminChatStatus','답변을 보냈습니다.',true);}catch(e){status('adminChatStatus','전송 실패: '+e.message);}};
 sb.auth.onAuthStateChange(async(event)=>{if(event==='SIGNED_OUT'){currentUser=null;currentProfile=null;setFloatingChatBadge(0);setAuthView();}});
