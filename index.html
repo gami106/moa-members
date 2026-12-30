@@ -247,6 +247,12 @@ footer{text-align:center;border-top:1px solid #5b4628;padding:22px;color:#a99b83
 .msg .read-state{display:block;text-align:right;margin-top:4px;font-size:10px;line-height:1;color:#e8bd63;min-height:10px}
 .msg.mine .read-state{color:#f0cf83}
 
+
+/* 새 메시지 도착 표시: 회원 메뉴와 관리자 상담 목록 */
+.unread-badge{display:inline-flex;align-items:center;justify-content:center;margin-left:8px;padding:3px 8px;border-radius:999px;background:#a93232;color:#fff;font-size:11px;font-weight:800;line-height:1.3;white-space:nowrap;vertical-align:middle}
+#mainNav .unread-badge{margin-left:5px;padding:2px 6px;font-size:10px}
+.person .unread-badge{float:right;margin-left:8px}
+
 </style>
 </head>
 <body>
@@ -497,16 +503,17 @@ $('loginBtn').onclick=async()=>{
 $('logoutBtn').onclick=async()=>{if(activeChannel)await sb.removeChannel(activeChannel);if(adminChannel)await sb.removeChannel(adminChannel);activeChannel=null;adminChannel=null;await sb.auth.signOut();currentUser=null;currentProfile=null;currentConversation=null;selectedConversation=null;setAuthView();showTab('home');};
 async function openMemberConversation(){
  const {data,error}=await sb.from('support_conversations').select('id,subject,status').eq('member_id',currentUser.id).maybeSingle();if(error)throw error;
- if(data){currentConversation=data;await loadMemberMessages(false);subscribeMember();}
+ if(data){currentConversation=data;await loadMemberMessages(false);subscribeMember();await updateMemberUnreadCount();}
  else $('memberMessages').innerHTML='<div class="status">첫 메시지를 보내면 상담이 시작됩니다.</div>';
 }
 async function loadMemberMessages(markAsRead=false){
  if(!currentConversation)return;
  const {data,error}=await sb.from('support_messages').select('id,sender_id,body,created_at').eq('conversation_id',currentConversation.id).order('created_at');
  if(error)throw error;
- if(markAsRead && document.visibilityState==='visible' && $('support').classList.contains('active')) await markIncomingMessagesRead(data||[]);
+ if(markAsRead && isMemberChatActuallyOpen()) await markIncomingMessagesRead(data||[]);
  const receipts=await loadMessageReadReceipts(data||[]);
  renderMessages('memberMessages',data,currentUser.id,receipts);
+ await updateMemberUnreadCount();
 }
 async function markIncomingMessagesRead(rows){
  if(!currentUser||!rows.length)return;
@@ -549,12 +556,48 @@ function renderMessages(target,rows,myId,receipts={}){
  box.scrollTop=box.scrollHeight;
 }
 function toast(message){const t=$('toast');t.textContent='🔔 '+message;t.style.display='block';setTimeout(()=>t.style.display='none',5000);try{const audio=new AudioContext();const osc=audio.createOscillator(),gain=audio.createGain();osc.connect(gain);gain.connect(audio.destination);osc.frequency.value=880;gain.gain.value=.12;osc.start();osc.stop(audio.currentTime+.18);osc.onended=()=>audio.close();}catch(e){}}
+
+function ensureUnreadBadge(target,label){
+ const el=$(target);if(!el)return null;
+ let badge=el.querySelector('.unread-badge');
+ if(!badge){badge=document.createElement('span');badge.className='unread-badge';badge.setAttribute('aria-live','polite');el.append(badge);}
+ badge.textContent=label||'';badge.classList.toggle('hide',!label);return badge;
+}
+function setMemberUnreadBadge(count){
+ const nav=document.querySelector('#mainNav [data-tab="support"]');
+ if(nav)ensureUnreadBadge(nav,count>0?String(count):'');
+}
+async function updateMemberUnreadCount(){
+ if(!currentUser||isAdmin()||!currentConversation){setMemberUnreadBadge(0);return;}
+ const {data:msgs,error}=await sb.from('support_messages').select('id').eq('conversation_id',currentConversation.id).neq('sender_id',currentUser.id);
+ if(error)throw error;
+ const rows=msgs||[];if(!rows.length){setMemberUnreadBadge(0);return;}
+ const {data:reads,error:readErr}=await sb.from('support_message_reads').select('message_id').eq('reader_id',currentUser.id).in('message_id',rows.map(x=>x.id));
+ if(readErr)throw readErr;
+ const readSet=new Set((reads||[]).map(x=>x.message_id));
+ setMemberUnreadBadge(rows.filter(x=>!readSet.has(x.id)).length);
+}
+async function unreadCountForConversation(conversationId,memberId){
+ const {data:msgs,error}=await sb.from('support_messages').select('id').eq('conversation_id',conversationId).neq('sender_id',currentUser.id);
+ if(error)throw error;
+ const rows=msgs||[];if(!rows.length)return 0;
+ const {data:reads,error:readErr}=await sb.from('support_message_reads').select('message_id').eq('reader_id',currentUser.id).in('message_id',rows.map(x=>x.id));
+ if(readErr)throw readErr;
+ const readSet=new Set((reads||[]).map(x=>x.message_id));
+ return rows.filter(x=>!readSet.has(x.id)).length;
+}
+function isMemberChatActuallyOpen(){
+ return !!currentUser&&!isAdmin()&&document.visibilityState==='visible'&&$('support')?.classList.contains('active');
+}
+function isAdminChatActuallyOpen(){
+ return !!currentUser&&isAdmin()&&document.visibilityState==='visible'&&$('admin')?.classList.contains('active')&&!!selectedConversation;
+}
 function subscribeMember(){
  if(activeChannel)sb.removeChannel(activeChannel);
  activeChannel=sb.channel('member-chat-'+currentConversation.id)
   .on('postgres_changes',{event:'INSERT',schema:'public',table:'support_messages',filter:'conversation_id=eq.'+currentConversation.id},payload=>{
    const msg=payload.new;if(msg&&msg.sender_id!==currentUser.id)toast('고객센터에서 새 메시지가 도착했습니다.');
-   loadMemberMessages($('support').classList.contains('active') && document.visibilityState==='visible').catch(e=>console.error('상담 메시지 갱신 실패:',e));
+   loadMemberMessages(isMemberChatActuallyOpen()).catch(e=>console.error('상담 메시지 갱신 실패:',e));
   })
   .on('postgres_changes',{event:'INSERT',schema:'public',table:'support_message_reads'},payload=>{
    if(payload.new?.reader_id!==currentUser?.id)loadMemberMessages().catch(e=>console.error('읽음 표시 갱신 실패:',e));
@@ -572,7 +615,16 @@ async function loadAdminConversations(){
  if(ids.length){const r=await sb.from('profiles').select('id,username').in('id',ids);if(r.error)throw r.error;profiles=r.data||[];}
  const map=Object.fromEntries(profiles.map(p=>[p.id,p.username]));const box=$('conversationList');box.innerHTML='';
  if(!data?.length){box.textContent='아직 상담 요청이 없습니다.';return;}
- for(const c of data){const b=document.createElement('button');b.className='person';b.type='button';b.textContent=(map[c.member_id]||'회원')+' · '+c.status;b.onclick=()=>selectAdminConversation(c,map[c.member_id]||'회원');box.append(b);}
+ let totalUnread=0;
+ for(const c of data){
+   const unread=await unreadCountForConversation(c.id,c.member_id);totalUnread+=unread;
+   const b=document.createElement('button');b.className='person';b.type='button';
+   const name=document.createElement('span');name.textContent=(map[c.member_id]||'회원')+' · '+c.status;b.append(name);
+   if(unread){const badge=document.createElement('span');badge.className='unread-badge';badge.textContent=unread+' 새 메시지';b.append(badge);}
+   b.onclick=()=>selectAdminConversation(c,map[c.member_id]||'회원');box.append(b);
+ }
+ const heading=box.parentElement?.querySelector('b');
+ if(heading)ensureUnreadBadge(heading,totalUnread?String(totalUnread):'');
 }
 // 관리자는 선택한 상담방 하나가 아니라 모든 회원의 메시지를 한 번에 구독합니다.
 function subscribeAdminNotifications(){
@@ -607,9 +659,10 @@ async function loadAdminMessages(){
  if(!selectedConversation)return;
  const {data,error}=await sb.from('support_messages').select('id,sender_id,body,created_at').eq('conversation_id',selectedConversation.id).order('created_at');
  if(error)throw error;
- await markIncomingMessagesRead(data||[]);
+ if(isAdminChatActuallyOpen())await markIncomingMessagesRead(data||[]);
  const receipts=await loadMessageReadReceipts(data||[]);
  renderMessages('adminMessages',data,currentUser.id,receipts);
+ await loadAdminConversations();
 }
 $('adminSend').onclick=async()=>{const body=$('adminMessage').value.trim();if(!body||!selectedConversation)return;try{const {error}=await sb.from('support_messages').insert({conversation_id:selectedConversation.id,sender_id:currentUser.id,body});if(error)throw error;$('adminMessage').value='';await loadAdminMessages();status('adminChatStatus','답변을 보냈습니다.',true);}catch(e){status('adminChatStatus','전송 실패: '+e.message);}};
 sb.auth.onAuthStateChange(async(event)=>{if(event==='SIGNED_OUT'){currentUser=null;currentProfile=null;setAuthView();}});
@@ -768,6 +821,12 @@ if(profileGallery){
   new MutationObserver(()=>syncHomeProfiles()).observe(profileGallery,{childList:true,subtree:true,attributes:true,attributeFilter:['src','data-region']});
 }
 
+
+document.addEventListener('visibilitychange',()=>{
+ if(document.visibilityState!=='visible'||!currentUser)return;
+ if(isAdmin()){loadAdminConversations().catch(console.error);if(isAdminChatActuallyOpen())loadAdminMessages().catch(console.error);}
+ else {updateMemberUnreadCount().catch(console.error);if(isMemberChatActuallyOpen())loadMemberMessages(true).catch(console.error);}
+});
 </script>
 </body>
 </html>
