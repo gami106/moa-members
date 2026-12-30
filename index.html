@@ -296,7 +296,7 @@ document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()
 $('headerSignup').onclick=()=>{showTab('auth');$('loginPane').classList.add('hide');$('signupPane').classList.remove('hide');};
 function status(id,msg,ok=false){$(id).textContent=msg;$(id).className='status '+(ok?'good':'bad');}
 function isAdmin(){return currentUser?.app_metadata?.role==='support_admin';}
-function setAuthView(){const logged=!!currentUser;$('identity').textContent=logged?(currentProfile?.username||'회원')+'님':'비회원';$('logoutBtn').classList.toggle('hide',!logged);$('authNav').classList.toggle('hide',logged);document.querySelectorAll('.member-only').forEach(x=>x.classList.toggle('hide',!logged));$('adminNav').classList.toggle('hide',!isAdmin());}
+function setAuthView(){const logged=!!currentUser;$('identity').textContent=logged?(currentProfile?.username||'회원')+'님':'비회원';$('logoutBtn').classList.toggle('hide',!logged);$('authNav').classList.toggle('hide',logged);document.querySelectorAll('.member-only').forEach(x=>x.classList.toggle('hide',!logged));}
 function switchToLogin(){ $('signupPane').classList.add('hide');$('loginPane').classList.remove('hide');$('loginPassword').value='';showTab('auth');}
 $('showSignup').onclick=()=>{$('loginPane').classList.add('hide');$('signupPane').classList.remove('hide');};
 $('showLogin').onclick=switchToLogin;
